@@ -1,5 +1,6 @@
 "use client";
 
+import { ContactEmail } from "@/components/marketing/contact-email";
 import Link from "next/link";
 import { Scale, Mail, MapPin } from "lucide-react";
 
@@ -189,23 +190,10 @@ export function MarketingFooter() {
                   Contact
                 </h4>
                 <div className="space-y-4">
-                  <a
-                    href="mailto:info@linosconsulting.com"
-                    className="flex items-center gap-2.5 text-sm transition-colors duration-200"
-                    style={{
-                      color: "rgba(255, 255, 255, 0.6)",
-                      textDecoration: "none",
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.color = "#fff";
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.color = "rgba(255, 255, 255, 0.6)";
-                    }}
-                  >
+                  <div className="flex items-center gap-2.5 text-sm">
                     <Mail style={{ width: 16, height: 16, flexShrink: 0, opacity: 0.7 }} />
-                    info@linosconsulting.com
-                  </a>
+                    <ContactEmail />
+                  </div>
 
                   <div
                     className="flex items-center gap-2.5 text-sm"

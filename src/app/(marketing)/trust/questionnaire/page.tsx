@@ -1,3 +1,4 @@
+import { ContactEmail, ContactText } from "@/components/marketing/contact-email";
 import Link from "next/link";
 import { POLICY_ENTITY, POLICY_ENTITY_LOCATION } from "@/lib/policies";
 
@@ -82,7 +83,7 @@ export default function QuestionnairePage() {
         <Link href="/trust" style={{ fontSize: "0.85rem", color: "var(--brand)", textDecoration: "none" }}>← Trust &amp; Security</Link>
         <h1 style={{ fontFamily: "var(--font-heading)", fontSize: "2rem", fontWeight: 800, color: "var(--navy)", marginTop: "1rem" }}>Security questionnaire</h1>
         <p style={{ fontSize: "1rem", color: "var(--text-secondary)", marginTop: "0.5rem", lineHeight: 1.6 }}>
-          A completed questionnaire covering the questions security and compliance teams ask before entrusting privileged client data. Current as of the effective date on our <Link href="/trust" style={{ color: "var(--brand)" }}>Trust Center</Link>. For a version signed and returned on your own template, email <a href="mailto:info@linosconsulting.com" style={{ color: "var(--brand)" }}>info@linosconsulting.com</a>.
+          A completed questionnaire covering the questions security and compliance teams ask before entrusting privileged client data. Current as of the effective date on our <Link href="/trust" style={{ color: "var(--brand)" }}>Trust Center</Link>. For a version signed and returned on your own template, email <ContactEmail />.
         </p>
 
         {SECTIONS.map((sec) => (
@@ -92,7 +93,7 @@ export default function QuestionnairePage() {
               {sec.items.map((it) => (
                 <div key={it.q}>
                   <p style={{ fontSize: "0.95rem", fontWeight: 700, color: "var(--navy)", marginBottom: "0.25rem" }}>{it.q}</p>
-                  <p style={{ fontSize: "0.93rem", color: "var(--text-secondary)", lineHeight: 1.6 }}>{it.a}</p>
+                  <p style={{ fontSize: "0.93rem", color: "var(--text-secondary)", lineHeight: 1.6 }}><ContactText text={it.a} /></p>
                 </div>
               ))}
             </div>
@@ -100,7 +101,7 @@ export default function QuestionnairePage() {
         ))}
 
         <p style={{ fontSize: "0.85rem", color: "var(--text-muted)", marginTop: "2.5rem", borderTop: "1px solid var(--border-light)", paddingTop: "1rem" }}>
-          {POLICY_ENTITY} provides software, not legal services. Questions? <a href="mailto:info@linosconsulting.com" style={{ color: "var(--brand)" }}>info@linosconsulting.com</a>.
+          {POLICY_ENTITY} provides software, not legal services. Questions? <ContactEmail />.
         </p>
       </div>
     </div>

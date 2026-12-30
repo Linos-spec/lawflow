@@ -1,3 +1,4 @@
+import { ContactEmail, ContactText } from "@/components/marketing/contact-email";
 import Link from "next/link";
 import { POLICY_ENTITY } from "@/lib/policies";
 
@@ -36,13 +37,13 @@ export default function SecurityFaqPage() {
           {FAQ.map((f) => (
             <div key={f.q}>
               <h2 style={{ fontFamily: "var(--font-heading)", fontSize: "1.05rem", fontWeight: 700, color: "var(--navy)", marginBottom: "0.35rem" }}>{f.q}</h2>
-              <p style={{ fontSize: "0.95rem", color: "var(--text-secondary)", lineHeight: 1.65 }}>{f.a}</p>
+              <p style={{ fontSize: "0.95rem", color: "var(--text-secondary)", lineHeight: 1.65 }}><ContactText text={f.a} /></p>
             </div>
           ))}
         </div>
 
         <p style={{ fontSize: "0.85rem", color: "var(--text-muted)", marginTop: "2.5rem", borderTop: "1px solid var(--border-light)", paddingTop: "1rem" }}>
-          Still have questions? Email <a href="mailto:info@linosconsulting.com" style={{ color: "var(--brand)" }}>info@linosconsulting.com</a> and we&apos;ll set up a call. {POLICY_ENTITY} provides software, not legal services.
+          Still have questions? Email <ContactEmail /> and we&apos;ll set up a call. {POLICY_ENTITY} provides software, not legal services.
         </p>
       </div>
     </div>

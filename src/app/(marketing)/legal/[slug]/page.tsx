@@ -1,3 +1,4 @@
+import { ContactEmail, ContactText } from "@/components/marketing/contact-email";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { POLICIES, POLICY_ORDER, POLICY_EFFECTIVE_DATE, POLICY_ENTITY, POLICY_ENTITY_LOCATION } from "@/lib/policies";
@@ -44,7 +45,7 @@ export default async function PolicyPage({ params }: { params: Promise<{ slug: s
               <h2 style={{ fontFamily: "var(--font-heading)", fontSize: "1.15rem", fontWeight: 700, color: "var(--navy)", marginBottom: "0.6rem" }}>{sec.heading}</h2>
               <div style={{ display: "flex", flexDirection: "column", gap: "0.6rem" }}>
                 {sec.body.map((p, i) => (
-                  <p key={i} style={{ fontSize: "0.95rem", color: "var(--text-secondary)", lineHeight: 1.6 }}>{p}</p>
+                  <p key={i} style={{ fontSize: "0.95rem", color: "var(--text-secondary)", lineHeight: 1.6 }}><ContactText text={p} /></p>
                 ))}
               </div>
             </section>
@@ -52,7 +53,7 @@ export default async function PolicyPage({ params }: { params: Promise<{ slug: s
         </div>
 
         <p style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginTop: "3rem", borderTop: "1px solid var(--border-light)", paddingTop: "1rem" }}>
-          Questions? Contact info@linosconsulting.com. {POLICY_ENTITY} provides software, not legal services.
+          Questions? Contact <ContactEmail />. {POLICY_ENTITY} provides software, not legal services.
         </p>
       </div>
     </div>

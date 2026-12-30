@@ -162,3 +162,22 @@ test("Practice-specific links lead to personalized registration", async ({
   await page.locator('main a[href="/register?for=immigration"]').click();
   await expect(page).toHaveURL(/register\?for=immigration/);
 });
+
+test("Public contact links survive Cloudflare email rewriting and hydration", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", err => errors.push(err.message));
+  page.on("console", msg => {
+    if (/hydration|hydrating|#418|#425/i.test(msg.text())) errors.push(msg.text());
+  });
+  for (const path of ["/", "/pricing", "/trust", "/trust/faq", "/trust/questionnaire",
+    "/legal/privacy", "/legal/terms", "/legal/dpa", "/legal/security"]) {
+    const response = await page.goto(path);
+    const html = (await response!.text()).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
+    expect(html).toContain('<!--email_off--><a href="mailto:info@linosconsulting.com">');
+    expect(html.replace(/<!--email_off-->[\s\S]*?<!--\/email_off-->/g, "")).not.toContain("info@linosconsulting.com");
+    await expect(page.locator('footer a[href="mailto:info@linosconsulting.com"]')).toHaveText("info@linosconsulting.com");
+    await page.getByRole("button", {name:/Chat with Wilson/}).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    expect(errors, path).toEqual([]);
+  }
+});

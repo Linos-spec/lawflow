@@ -950,3 +950,13 @@
   .intake-sample .lf-btn { white-space: normal; }
   .lf-sales-fab { right: 6px; bottom: max(12px,env(safe-area-inset-bottom)); }
 }
+
+.contact-email a { color: var(--brand); text-decoration: underline; }
+footer .contact-email a { color: #e2e8f0; }
+.contact-call a {
+  display: inline-block;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  color: inherit;
+}

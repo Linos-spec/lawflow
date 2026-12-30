@@ -1,5 +1,6 @@
 "use client";
 
+import { ContactEmail } from "@/components/marketing/contact-email";
 import { useState } from "react";
 import Link from "next/link";
 import { Check, ChevronDown, ChevronUp, Sparkles } from "lucide-react";
@@ -213,7 +214,7 @@ export default function PricingPage() {
 
         <p style={{ textAlign: "center", fontFamily: "var(--font-body)", fontSize: "0.875rem", color: "var(--text-secondary)", marginTop: "1.5rem" }}>
           Larger team or need volume pricing?{" "}
-          <a href="mailto:info@linosconsulting.com" style={{ color: "var(--gold)", fontWeight: 600, textDecoration: "none" }}>Talk to us</a>.
+          <ContactEmail kind="sales" />.
         </p>
       </section>
 
