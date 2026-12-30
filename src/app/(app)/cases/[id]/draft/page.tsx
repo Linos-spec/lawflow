@@ -152,7 +152,7 @@ export default function DraftPage() {
                 <button
                   key={t.id}
                   onClick={() => handleSelectTemplate(t.id)}
-                  className="lf-card-interactive text-left"
+                  className="lf-card lf-card-interactive text-left"
                   style={{ cursor: "pointer" }}
                 >
                   <div className="flex items-start gap-3">

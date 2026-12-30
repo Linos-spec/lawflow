@@ -123,7 +123,7 @@ export default function DocumentsPage() {
       <PageHeader
         title="Documents"
         icon={FolderOpen}
-        subtitle="Uploads are OCR'd, auto-titled, tagged, and organized by AI."
+        subtitle="Search files, review signatures and organize documents by folder."
         actions={
           <button onClick={() => fileInput.current?.click()} disabled={uploading} className="lf-btn lf-btn-gold" style={{ padding: "0.625rem 1.25rem", opacity: uploading ? 0.6 : 1 }}>
             {uploading ? <Loader2 style={{ width: 18, height: 18, animation: "spin 1s linear infinite" }} /> : <Upload style={{ width: 18, height: 18 }} />} Upload
@@ -134,7 +134,7 @@ export default function DocumentsPage() {
 
       {/* One cohesive workspace frame: folders + content share a card, capped width. */}
       <div style={{ maxWidth: 1160 }}>
-        <div className="lf-card" style={{ padding: 0, overflow: "hidden", display: "grid", gridTemplateColumns: "236px 1fr" }}>
+        <div className="lf-card document-library">
           {/* Smart folders */}
           <aside style={{ borderRight: "1px solid var(--border-default)", background: "var(--bg-base)", padding: "1.1rem 0.75rem" }}>
             <p style={{ fontSize: "0.7rem", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-secondary)", fontWeight: 700, marginBottom: "0.6rem", paddingLeft: "0.5rem" }}>Smart folders</p>
@@ -180,13 +180,13 @@ export default function DocumentsPage() {
             onDrop={onDrop}
           >
             {/* Integrated search — one control, button attached inside the field */}
-            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", border: "1px solid var(--border-default)", borderRadius: 10, background: "var(--bg-card)", padding: "0.15rem 0.15rem 0.15rem 0.75rem", marginBottom: "1.1rem" }}>
+            <div className="doc-search" style={{ display: "flex", alignItems: "center", gap: "0.5rem", border: "1px solid var(--border-default)", borderRadius: 10, background: "var(--bg-card)", padding: "0.15rem 0.15rem 0.15rem 0.75rem", marginBottom: "1.1rem" }}>
               <Search style={{ width: 16, height: 16, color: "var(--text-muted)", flexShrink: 0 }} />
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && load()}
-                placeholder="Search inside documents — OCR text, titles, tags…"
+                aria-label="Search documents" placeholder="Search titles, tags and document text"
                 style={{ flex: 1, minWidth: 0, border: "none", outline: "none", background: "transparent", fontSize: "0.9rem", color: "var(--navy)", padding: "0.5rem 0" }}
               />
               <button onClick={load} className="lf-btn lf-btn-primary" style={{ padding: "0.45rem 1rem", fontSize: "0.85rem" }}>Search</button>
@@ -231,7 +231,7 @@ export default function DocumentsPage() {
                   {docs.map((d) => {
                     const sig = signatureStyle(d.signatureStatus);
                     return (
-                      <div key={d.id} onClick={() => router.push(`/documents/${d.id}`)} className="lf-card" style={{ padding: "1rem 1.25rem", cursor: "pointer", display: "flex", gap: "1rem", alignItems: "flex-start", border: "1px solid var(--border-default)" }}>
+                      <div key={d.id} role="link" tabIndex={0} onKeyDown={e=>{if(e.key==="Enter"&&e.target===e.currentTarget)router.push(`/documents/${d.id}`)}} onClick={() => router.push(`/documents/${d.id}`)} className="lf-card" style={{ padding: "1rem 1.25rem", cursor: "pointer", display: "flex", gap: "1rem", alignItems: "flex-start", border: "1px solid var(--border-default)" }}>
                         <div style={{ width: 40, height: 40, borderRadius: 8, background: "var(--bg-base)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                           <FileText style={{ width: 20, height: 20, color: "var(--gold)" }} />
                         </div>

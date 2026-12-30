@@ -103,7 +103,7 @@ export default function AiEmployeePage() {
       </div>
 
       {/* Live queues */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1.25rem" }}>
+      <div className="module-split">
         <Queue
           title="Intake & analysis" icon={Sparkles} accent="var(--brand)"
           items={[...(board?.columns.intake ?? []), ...(board?.columns.analysis ?? [])]}

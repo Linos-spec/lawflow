@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Scale, Loader2, MailCheck } from "lucide-react";
+import { Landmark, Loader2, MailCheck } from "lucide-react";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -25,11 +25,11 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "linear-gradient(135deg, var(--bg-base) 0%, #EDE9E0 100%)", padding: "1.5rem" }}>
+    <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--bg-base)", padding: "1.5rem" }}>
       <div style={{ width: "100%", maxWidth: 420 }}>
         <div style={{ textAlign: "center", marginBottom: "2rem" }}>
           <div style={{ width: 56, height: 56, borderRadius: "50%", background: "var(--navy)", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
-            <Scale style={{ width: 28, height: 28, color: "#fff" }} />
+            <Landmark style={{ width: 28, height: 28, color: "var(--gold-light)" }} />
           </div>
           <h1 style={{ fontFamily: "var(--font-heading)", fontSize: "1.75rem", fontWeight: 700, color: "var(--navy)", marginTop: "1rem" }}>Reset your password</h1>
           <p style={{ fontFamily: "var(--font-body)", fontSize: "0.9375rem", color: "var(--text-secondary)", marginTop: "0.25rem" }}>Reset your password</p>

@@ -1,0 +1,538 @@
+/* Shared by the practice workspace and its standalone account and client flows. */
+.legal-surface {
+  --navy: #102640;
+  --navy-light: #1e3a58;
+  --navy-muted: #335574;
+  --brand: #095db9;
+  --brand-dark: #064993;
+  --gold: #d1a753;
+  --gold-light: #f2cf84;
+  --bg-base: #f4f7fb;
+  --bg-card: #fff;
+  --text-primary: #172d47;
+  --text-secondary: #425976;
+  --text-muted: #586c85;
+  --border-default: #dce4ee;
+  --border-light: #e6ebf2;
+  --radius: 9px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --shadow-sm: 0 2px 4px #16365405;
+  --shadow-md: 0 3px 12px #16365409;
+  --danger: #b32c40;
+  --success: #077264;
+  --warning: #935000;
+  --info: #135db3;
+  color: var(--navy);
+  background: var(--bg-base);
+  min-height: 100dvh;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.legal-surface :is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 3px solid #5397df;
+  outline-offset: 2px;
+}
+.legal-surface :is(button, summary) {
+  cursor: pointer;
+}
+.legal-surface button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.legal-surface :is(.lf-btn, .lf-input, .lf-search, .lf-pill) {
+  border-radius: 7px;
+  font-size: 13px;
+}
+.legal-surface .lf-btn {
+  min-height: 39px;
+  padding: 9px 15px;
+  line-height: 1.35;
+}
+.legal-surface .lf-btn-gold,
+.legal-surface .lf-btn-primary {
+  background: var(--brand);
+  color: white;
+}
+.legal-surface :is(.lf-btn-gold, .lf-btn-primary):hover {
+  background: var(--brand-dark);
+}
+.legal-surface .lf-btn-outline {
+  background: white;
+  color: #234360;
+  border-color: #cdd9e8;
+}
+.legal-surface .lf-btn-outline:hover {
+  background: #ecf4ff;
+  color: var(--brand);
+  border-color: #9cbee5;
+}
+.legal-surface .lf-card {
+  background: white;
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+.legal-surface .lf-card:hover {
+  box-shadow: var(--shadow-sm);
+}
+.legal-surface .lf-card-interactive:hover {
+  border-color: #90b7e0;
+  box-shadow: var(--shadow-md);
+}
+.legal-surface :is(.lf-input, .lf-search) {
+  border: 1px solid #c9d6e6;
+  background: white;
+  min-height: 40px;
+  max-width: 100%;
+  color: var(--navy);
+}
+.legal-surface :is(.lf-input:focus, .lf-search:focus-within) {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px #095db91c;
+  outline: none;
+}
+.legal-surface .lf-search input {
+  min-width: 0;
+  outline: none;
+}
+.legal-surface .lf-label {
+  font-size: 13px;
+  color: #304962;
+  font-weight: 600;
+}
+.legal-surface .lf-badge {
+  border-radius: 5px;
+  font-size: 11px;
+  padding: 4px 8px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.legal-surface .lf-page-header {
+  margin: 0 0 20px;
+  padding: 0 0 18px;
+  position: static;
+  background: none;
+  backdrop-filter: none;
+  border-color: var(--border-default);
+}
+.legal-surface .lf-page-header > .flex {
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.legal-surface :is(h1, h2, h3) {
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+.legal-surface .lf-page-header h1 {
+  font-weight: 700;
+  font-size: clamp(22px, 2vw, 28px);
+  line-height: 1.25;
+}
+.legal-surface .lf-page-header h1 svg {
+  color: var(--brand) !important;
+}
+.legal-surface .lf-page-header p {
+  color: var(--text-muted) !important;
+  font-size: 13px;
+  margin-top: 5px;
+}
+.legal-surface .lf-tabs,
+.legal-surface .record-tabs {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  display: flex;
+  gap: 4px;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border-default);
+}
+.legal-surface .lf-tab,
+.legal-surface .record-tabs button {
+  padding: 11px 14px;
+  flex: none;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.legal-surface .lf-tab-active,
+.legal-surface .record-tabs button[aria-pressed="true"] {
+  color: var(--brand) !important;
+  border-bottom: 3px solid var(--brand) !important;
+}
+.legal-surface .lf-tab:hover {
+  background: #e8f1fc;
+}
+.legal-surface .lf-pill-active {
+  color: #064f9d;
+  background: #e8f2ff;
+  border-color: #aacdf6;
+}
+.legal-surface .lf-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.legal-surface .lf-table thead th {
+  background: #f5f8fc;
+  color: #455e7a;
+  letter-spacing: 0.045em;
+  font-size: 11px;
+  white-space: nowrap;
+  padding: 13px 16px;
+}
+.legal-surface .lf-table tbody td {
+  padding: 14px 16px;
+  border-bottom: 1px solid #e8eef5;
+  font-size: 13px;
+}
+.legal-surface .lf-table tbody tr:hover {
+  background: #f4f8fe;
+}
+.legal-surface .lf-table tbody tr:last-child td {
+  border-bottom: none;
+}
+.legal-surface .lf-table a {
+  font-weight: 600;
+  color: var(--brand);
+}
+.legal-surface .lf-table a:hover {
+  text-decoration: underline;
+}
+.legal-surface .lf-card:has(> table) {
+  overflow-x: auto;
+}
+.legal-surface .lf-card:has(> table [role="menu"]) {
+  padding-bottom: 130px !important;
+}
+.legal-surface .lf-card[class*="lf-stat-"] {
+  position: relative;
+  padding: 18px 20px;
+  overflow: hidden;
+}
+.legal-surface .lf-card[class*="lf-stat-"] p:first-child {
+  font-size: 13px;
+  font-weight: 550;
+}
+.legal-surface .lf-card[class*="lf-stat-"] p + p {
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.legal-surface .lf-card[class*="lf-stat-"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 16px;
+  bottom: 16px;
+  width: 3px;
+  border-radius: 0 4px 4px 0;
+  background: var(--accent);
+}
+.legal-surface .lf-stat-gold {
+  --accent: var(--gold);
+}
+.legal-surface .lf-stat-green {
+  --accent: #29958a;
+}
+.legal-surface .lf-stat-red {
+  --accent: #cd4f60;
+}
+.legal-surface .lf-stat-navy {
+  --accent: var(--brand);
+}
+.module-tools,
+.module-filters,
+.module-pager {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.module-tools,
+.module-pager {
+  justify-content: space-between;
+  gap: 12px;
+}
+.module-tools .lf-search {
+  flex: 1 1 270px;
+  max-width: 400px;
+}
+.module-pager {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.module-pager > span {
+  margin-right: auto;
+}
+.module-pager .lf-btn {
+  min-height: 34px;
+  padding: 6px 12px;
+}
+.legal-surface .record-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-default);
+}
+.legal-surface .record-heading > a:first-child {
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  min-height: 34px;
+  background: white;
+  border: 1px solid var(--border-default);
+  border-radius: 7px;
+  color: var(--brand) !important;
+}
+.legal-surface .record-heading h1 {
+  font-size: clamp(21px, 2vw, 27px) !important;
+}
+.legal-surface .record-heading > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.legal-surface .document-library {
+  display: grid;
+  grid-template-columns: 218px minmax(0, 1fr);
+  padding: 0;
+  overflow: hidden;
+}
+.document-library aside button[aria-current="true"] {
+  background: #e5efff !important;
+  color: #074e9d !important;
+  box-shadow: inset 3px 0 var(--brand) !important;
+}
+.document-library aside button[aria-current="true"] svg {
+  color: var(--brand) !important;
+}
+.legal-surface .document-library aside {
+  background: #fafcff !important;
+}
+.document-library .doc-search:focus-within {
+  box-shadow: 0 0 0 3px #095db927;
+}
+.document-library .doc-search input:focus-visible {
+  outline: none;
+}
+.legal-surface .module-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+.legal-surface .module-split > * {
+  min-width: 0;
+}
+.legal-surface .module-split.asymmetric {
+  grid-template-columns: minmax(0, 2fr) minmax(270px, 1fr);
+}
+.legal-surface .module-split.intake-split {
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 39%);
+}
+.legal-surface .module-content {
+  container: module / inline-size;
+}
+.legal-surface .module-content :is(form, fieldset, select, input, textarea) {
+  min-width: 0;
+  max-width: 100%;
+}
+.legal-surface .module-content form .lf-input {
+  font-size: 14px;
+}
+.legal-auth > div {
+  background: linear-gradient(
+    165deg,
+    #edf3fa 0%,
+    #f8fafc 55%,
+    #e9eff7 100%
+  ) !important;
+}
+.legal-auth .lf-card {
+  box-shadow: 0 12px 42px #1026400e;
+  border-top: 3px solid var(--gold);
+}
+.legal-auth .lf-card a {
+  color: var(--brand) !important;
+}
+.legal-auth .lf-card .lf-btn {
+  min-height: 44px;
+}
+.legal-external {
+  border-top: 4px solid var(--navy);
+  overflow-wrap: anywhere;
+}
+.legal-external table {
+  font-variant-numeric: tabular-nums;
+}
+.legal-external a:not(.lf-btn) {
+  color: var(--brand);
+}
+@container module (max-width:800px) {
+  .legal-surface .module-split,
+  .legal-surface .module-split.asymmetric,
+  .legal-surface .module-split.intake-split,
+  .legal-surface .document-library {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .document-library > aside {
+    border: 0 !important;
+    border-bottom: 1px solid var(--border-default) !important;
+    padding: 12px !important;
+  }
+  .document-library > aside > div {
+    flex-direction: row !important;
+    overflow-x: auto;
+    gap: 6px !important;
+  }
+  .document-library > aside button {
+    flex: none;
+    width: auto !important;
+    min-height: 40px;
+    border: 1px solid var(--border-default) !important;
+  }
+  .document-library > section {
+    padding: 14px !important;
+  }
+  .legal-surface .lf-page-header > .flex > div {
+    min-width: 0;
+  }
+}
+@container module (max-width:580px) {
+  .legal-surface .lf-page-header {
+    margin-bottom: 14px;
+    padding-bottom: 14px;
+  }
+  .legal-surface .lf-page-header > .flex {
+    align-items: flex-start;
+  }
+  .legal-surface .lf-card {
+    padding: 15px;
+  }
+  .legal-surface .lf-card.document-library {
+    padding: 0;
+  }
+  .legal-surface .lf-card .lf-table td {
+    padding: 12px;
+  }
+  .legal-surface .lf-page-header .lf-btn {
+    min-height: 40px;
+  }
+  .legal-surface
+    .module-content
+    :is(input, textarea, select):not([type="checkbox"], [type="radio"]) {
+    font-size: 16px;
+  }
+  .legal-surface .module-content .lf-btn {
+    white-space: normal;
+  }
+  .legal-surface .record-heading {
+    align-items: flex-start;
+  }
+}
+@media print {
+  .workspace :is(.work-bar, .lf-sidebar, .lf-mobile-topbar, .lf-ai-fab) {
+    display: none !important;
+  }
+  .workspace,
+  .workspace #main-content {
+    overflow: visible !important;
+    height: auto !important;
+  }
+  .workspace .module-content {
+    container-type: normal;
+  }
+}
+.legal-surface .agenda {
+  padding: 0;
+}
+.legal-surface .agenda a:first-child {
+  border: 0;
+}
+.agenda .agenda-date {
+  width: 114px;
+  flex: none;
+  text-align: right;
+  display: grid;
+  gap: 3px;
+}
+.deadline-tools summary {
+  color: var(--brand);
+  font-weight: 600;
+}
+.legal-surface .lf-ai-card {
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  background: white;
+  box-shadow: var(--shadow-sm);
+}
+.legal-surface .lf-ai-card:hover {
+  border-color: #90b7e0;
+  box-shadow: var(--shadow-md);
+  transform: none;
+}
+@container module (max-width:580px) {
+  .legal-surface .agenda .overview-row {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+  }
+  .agenda .agenda-date {
+    grid-column: 2 / -1;
+    display: flex;
+    width: auto;
+    gap: 10px;
+    align-items: center;
+  }
+  .legal-surface .record-heading > div:has(h1) {
+    flex-basis: min(190px, 100%) !important;
+  }
+}
+.legal-surface .compact-list .lf-table tbody td {
+  padding: 5px 12px;
+}
+@container module (min-width:330px) and (max-width:600px) {
+  .intake-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+@container module (max-width:580px) {
+  .legal-surface .record-table,
+  .record-table tbody {
+    display: block;
+    min-width: 0;
+    width: 100%;
+  }
+  .record-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .record-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .legal-surface .lf-card .record-table tbody td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding: 4px 0;
+    border: none;
+    min-width: 0;
+  }
+  .record-table td:not(:first-child)::before {
+    content: attr(data-label);
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .record-table td:last-child a {
+    padding: 6px;
+  }
+}

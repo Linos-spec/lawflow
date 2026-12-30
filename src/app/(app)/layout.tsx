@@ -14,7 +14,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <MfaGate>
           <BillingGate>
             <div
-              className="workspace flex h-dvh"
+              className="legal-surface workspace flex h-dvh"
               style={{ background: "var(--bg-base)" }}
             >
               <AppSidebar />
@@ -25,7 +25,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                   className="flex-1 overflow-y-auto overflow-x-hidden"
                 >
                   <div
-                    className="mx-auto px-4 pt-5 pb-10 md:px-6 md:pt-6 lg:px-8 lg:pt-7"
+                    className="module-content mx-auto px-4 pt-5 pb-10 md:px-6 md:pt-6 lg:px-8 lg:pt-7"
                     style={{ maxWidth: 1440 }}
                   >
                     {children}

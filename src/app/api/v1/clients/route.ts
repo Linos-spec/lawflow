@@ -25,13 +25,13 @@ export async function GET(request: NextRequest) {
         { company: { contains: search, mode: "insensitive" as const } },
       ],
     }),
-    ...(clientType && { clientType: clientType as "INDIVIDUAL" | "BUSINESS_ENTITY" | "GOVERNMENT" }),
+    ...(clientType && { clientType: clientType as "INDIVIDUAL" | "BUSINESS_ENTITY" | "GOVERNMENT" | "NONPROFIT" | "TRUST" | "ESTATE" }),
   };
 
   const [clients, total] = await Promise.all([
     prisma.client.findMany({
       where,
-      orderBy: { createdAt: "desc" },
+      orderBy: [{createdAt:"desc"},{id:"asc"}],
       skip: (page - 1) * limit,
       take: limit,
       include: {

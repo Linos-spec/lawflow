@@ -137,7 +137,7 @@ export default function ImportCasesPage() {
       </header>
 
       {/* Stepper */}
-      <ol className="flex items-center gap-2 text-sm" aria-label="Import steps">
+      <ol className="flex flex-wrap items-center gap-2 text-sm" aria-label="Import steps">
         {(["upload", "map", "preview", "result"] as Step[]).map((s, i) => {
           const labels = { upload: "Upload", map: "Map columns", preview: "Review", result: "Done" };
           const order = ["upload", "map", "preview", "result"];
@@ -197,7 +197,7 @@ export default function ImportCasesPage() {
           </div>
           <div style={{ display: "grid", gap: "0.75rem" }}>
             {IMPORT_FIELDS.map((f) => (
-              <div key={f.key} style={{ display: "grid", gridTemplateColumns: "minmax(140px, 220px) 1fr", alignItems: "center", gap: "1rem" }}>
+              <div key={f.key} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(220px, 100%), 1fr))", alignItems: "center", gap: "1rem" }}>
                 <label htmlFor={`map-${f.key}`} style={{ fontSize: "0.9rem", fontWeight: 600, color: "var(--navy)" }}>
                   {f.label} {f.required && <span style={{ color: "var(--danger)" }} aria-label="required">*</span>}
                 </label>

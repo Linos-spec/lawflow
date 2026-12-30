@@ -113,7 +113,7 @@ export default function IntakePage() {
           />
           <input
             type="text"
-            placeholder="Search by name or email..."
+            aria-label="Search intake forms" placeholder="Search by name or email"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -172,7 +172,7 @@ export default function IntakePage() {
           </div>
         </div>
       ) : (
-        <div className="lf-card" style={{ padding: 0, overflow: "hidden" }}>
+        <div className="lf-card" style={{ padding: 0, overflowX: "auto" }}>
           <table className="lf-table">
             <thead>
               <tr>

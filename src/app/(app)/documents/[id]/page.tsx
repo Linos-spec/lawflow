@@ -91,7 +91,7 @@ export default function DocumentDetailPage() {
         <ArrowLeft style={{ width: 16, height: 16 }} /> Back to documents
       </Link>
 
-      <div style={{ display: "flex", gap: "1rem", alignItems: "flex-start", marginBottom: "1.5rem" }}>
+      <div className="record-heading" style={{ display: "flex", gap: "1rem", alignItems: "flex-start", marginBottom: "1.5rem" }}>
         <div style={{ width: 48, height: 48, borderRadius: 10, background: "var(--bg-base)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
           <FileText style={{ width: 24, height: 24, color: "var(--gold)" }} />
         </div>
@@ -134,7 +134,7 @@ export default function DocumentDetailPage() {
         </button>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1.5rem" }}>
+      <div className="module-split">
         {/* AI organization */}
         <div className="lf-card" style={{ padding: "1.5rem" }}>
           <h3 style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontFamily: "var(--font-heading)", fontSize: "1.05rem", fontWeight: 700, color: "var(--navy)", marginBottom: "1rem" }}>

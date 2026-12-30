@@ -1,7 +1,12 @@
+import { dayBoundary } from "@/lib/workspace-date";
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getOrgFirmIds, unauthorizedResponse } from "@/lib/auth-guard";
-import { successResponse, errorResponse, paginatedResponse } from "@/lib/api/response";
+import {
+  successResponse,
+  errorResponse,
+  paginatedResponse,
+} from "@/lib/api/response";
 import { createBillingSchema } from "@/lib/validators/billing.schema";
 import { createInvoice, InvoiceError } from "@/lib/invoicing";
 
@@ -10,21 +15,76 @@ export async function GET(request: NextRequest) {
   if (!ctx || !ctx.firmId) return unauthorizedResponse();
 
   const searchParams = request.nextUrl.searchParams;
+  const day = dayBoundary(searchParams.get("day"));
   const page = parseInt(searchParams.get("page") || "1");
   const limit = parseInt(searchParams.get("limit") || "50");
   const paymentStatus = searchParams.get("paymentStatus") || "";
 
+  const pastDue: import("@prisma/client").Prisma.BillingRecordWhereInput = {
+    OR: [
+      { paymentStatus: "OVERDUE" },
+      {
+        paymentStatus: { in: ["UNPAID", "OUTSTANDING", "PARTIAL"] },
+        dueDate: { lt: day },
+      },
+    ],
+  };
+  if (searchParams.get("summary") === "1") {
+    const firmId = ctx.firmId;
+    const [unpaid, paid, overdue] = await prisma.$transaction([
+      prisma.billingRecord.aggregate({
+        where: {
+          firmId,
+          paymentStatus: {
+            in: ["UNPAID", "OUTSTANDING", "OVERDUE", "PARTIAL"],
+          },
+        },
+        _sum: { totalAmount: true, paidAmount: true },
+      }),
+      prisma.billingRecord.aggregate({
+        where: { firmId, paymentStatus: { not: "VOID" } },
+        _sum: { paidAmount: true },
+      }),
+      prisma.billingRecord.aggregate({
+        where: {
+          firmId,
+          ...pastDue,
+        },
+        _sum: { totalAmount: true, paidAmount: true },
+      }),
+    ]);
+    return successResponse({
+      outstanding:
+        unpaid._sum.totalAmount?.minus(unpaid._sum.paidAmount ?? 0) ?? 0,
+      paid: paid._sum.paidAmount ?? 0,
+      overdue:
+        overdue._sum.totalAmount?.minus(overdue._sum.paidAmount ?? 0) ?? 0,
+    });
+  }
+  const contains = searchParams.get("search")?.trim();
+  const match = { contains, mode: "insensitive" as const };
   const where = {
-    firmId: ctx.firmId,
-    ...(paymentStatus && {
-      paymentStatus: paymentStatus as "UNPAID" | "PARTIAL" | "PAID" | "OUTSTANDING" | "OVERDUE" | "VOID",
+    ...(contains && {
+      OR: [
+        { invoiceNumber: match },
+        { client: { name: match } },
+        { case: { title: match } },
+        { case: { caseNumber: match } },
+      ],
     }),
+    firmId: ctx.firmId,
+    ...(paymentStatus === "OVERDUE" && searchParams.has("day")
+      ? { AND: [pastDue] }
+      : paymentStatus && {
+          paymentStatus: paymentStatus as
+            "UNPAID" | "PARTIAL" | "PAID" | "OUTSTANDING" | "OVERDUE" | "VOID",
+        }),
   };
 
   const [records, total] = await Promise.all([
     prisma.billingRecord.findMany({
       where,
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ createdAt: "desc" }, { id: "asc" }],
       skip: (page - 1) * limit,
       take: limit,
       include: {
@@ -48,8 +108,12 @@ export async function POST(request: NextRequest) {
     const validated = createBillingSchema.parse(body);
 
     const record = await createInvoice({
-      firmId: ctx.firmId, userId: ctx.userId, caseId: validated.caseId,
-      dueDate: new Date(validated.dueDate), notes: validated.notes, manual: validated,
+      firmId: ctx.firmId,
+      userId: ctx.userId,
+      caseId: validated.caseId,
+      dueDate: new Date(validated.dueDate),
+      notes: validated.notes,
+      manual: validated,
       requestId: request.headers.get("Idempotency-Key") || undefined,
     });
     return successResponse(record, 201);

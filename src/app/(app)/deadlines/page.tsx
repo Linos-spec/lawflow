@@ -1,21 +1,19 @@
 "use client";
+import { workspaceDay } from "@/lib/workspace-date";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import {
   Plus,
   CalendarClock,
   Clock,
-  AlertCircle,
   CheckCircle2,
   AlertTriangle,
   Loader2,
 } from "lucide-react";
-import { toast } from "sonner";
+import { useRecordList } from "@/components/layout/record-list";
 import { formatDate } from "@/lib/utils";
-import {
-  PRIORITY_LABELS,
-} from "@/lib/constants";
+import { PRIORITY_LABELS } from "@/lib/constants";
 import { DeadlineCalculator } from "@/components/deadlines/deadline-calculator";
 import { CalendarSubscribe } from "@/components/deadlines/calendar-subscribe";
 
@@ -36,48 +34,28 @@ const priorityStyles: Record<string, { bg: string; text: string }> = {
   LOW: { bg: "var(--success-bg)", text: "var(--success)" },
 };
 
-function isOverdue(dueDate: string, status: string): boolean {
-  return status === "PENDING" && new Date(dueDate) < new Date();
-}
-
 export default function DeadlinesPage() {
-  const [deadlines, setDeadlines] = useState<DeadlineRecord[]>([]);
-  const [loading, setLoading] = useState(true);
-
+  const { rows, loading, tools, error } =
+    useRecordList<DeadlineRecord>("deadlines");
+  const [counts, setCounts] = useState<Record<string, number>>();
   useEffect(() => {
-    async function fetchDeadlines() {
-      try {
-        setLoading(true);
-        const res = await fetch("/api/v1/deadlines?limit=50");
-        if (!res.ok) throw new Error("Failed to fetch deadlines");
-        const json = await res.json();
-        if (json.success) {
-          setDeadlines(json.data);
-        } else {
-          throw new Error(json.error || "Failed to fetch deadlines");
-        }
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Failed to load deadlines");
-      } finally {
-        setLoading(false);
-      }
-    }
-    fetchDeadlines();
+    const controller = new AbortController();
+    fetch("/api/v1/deadlines?summary=1&day=" + workspaceDay(), {
+      signal: controller.signal,
+    })
+      .then((r) => r.json())
+      .then((j) => {
+        if (j.success) setCounts(j.data);
+      })
+      .catch(() => {});
+    return () => controller.abort();
   }, []);
-
-  const pending = useMemo(
-    () => deadlines.filter((d) => d.status === "PENDING"),
-    [deadlines]
-  );
-  const completed = useMemo(
-    () => deadlines.filter((d) => d.status === "COMPLETED"),
-    [deadlines]
-  );
-  const overdueCount = useMemo(
-    () => pending.filter((d) => isOverdue(d.dueDate, d.status)).length,
-    [pending]
-  );
-
+  const states: Record<string, string> = {
+    PENDING: "Pending",
+    OVERDUE: "Overdue",
+    COMPLETED: "Completed",
+    CANCELLED: "Cancelled",
+  };
   return (
     <div className="space-y-6">
       {/* Page header */}
@@ -86,11 +64,17 @@ export default function DeadlinesPage() {
           <div>
             <h1
               className="text-2xl font-bold"
-              style={{ fontFamily: "var(--font-heading)", color: "var(--navy)" }}
+              style={{
+                fontFamily: "var(--font-heading)",
+                color: "var(--navy)",
+              }}
             >
               Deadlines
             </h1>
-            <p className="mt-0.5 text-sm" style={{ color: "var(--text-secondary)" }}>
+            <p
+              className="mt-0.5 text-sm"
+              style={{ color: "var(--text-secondary)" }}
+            >
               Track important dates and filing deadlines
             </p>
           </div>
@@ -117,187 +101,136 @@ export default function DeadlinesPage() {
           {/* Summary cards */}
           <div className="grid sm:grid-cols-3 gap-4">
             <div className="lf-card lf-stat-gold">
-              <p className="text-sm font-medium" style={{ color: "var(--text-secondary)" }}>
+              <p
+                className="text-sm font-medium"
+                style={{ color: "var(--text-secondary)" }}
+              >
                 Pending
               </p>
               <p
                 className="text-2xl font-bold mt-1"
-                style={{ fontFamily: "var(--font-heading)", color: "var(--navy)" }}
+                style={{
+                  fontFamily: "var(--font-heading)",
+                  color: "var(--navy)",
+                }}
               >
-                {pending.length}
+                {counts ? (counts.PENDING ?? 0) : "—"}
               </p>
             </div>
             <div className="lf-card lf-stat-red">
-              <p className="text-sm font-medium" style={{ color: "var(--text-secondary)" }}>
+              <p
+                className="text-sm font-medium"
+                style={{ color: "var(--text-secondary)" }}
+              >
                 Overdue
               </p>
               <p
                 className="text-2xl font-bold mt-1"
-                style={{ fontFamily: "var(--font-heading)", color: "var(--danger)" }}
+                style={{
+                  fontFamily: "var(--font-heading)",
+                  color: "var(--danger)",
+                }}
               >
-                {overdueCount}
+                {counts ? (counts.OVERDUE ?? 0) : "—"}
               </p>
             </div>
             <div className="lf-card lf-stat-green">
-              <p className="text-sm font-medium" style={{ color: "var(--text-secondary)" }}>
+              <p
+                className="text-sm font-medium"
+                style={{ color: "var(--text-secondary)" }}
+              >
                 Completed
               </p>
               <p
                 className="text-2xl font-bold mt-1"
-                style={{ fontFamily: "var(--font-heading)", color: "var(--success)" }}
+                style={{
+                  fontFamily: "var(--font-heading)",
+                  color: "var(--success)",
+                }}
               >
-                {completed.length}
+                {counts ? (counts.COMPLETED ?? 0) : "—"}
               </p>
             </div>
           </div>
 
-          {/* Safety-system tools — court-rule calculator + calendar subscription.
-              Shown regardless of whether any deadlines exist yet. */}
-          <div className="grid lg:grid-cols-2 gap-4">
-            <DeadlineCalculator />
-            <CalendarSubscribe />
-          </div>
-
-          {/* Empty state when no deadlines at all */}
-          {deadlines.length === 0 ? (
-            <div className="lf-card">
-              <div className="lf-empty">
+          {tools("Deadline status", "Search deadlines or cases", states)}
+          {error ??
+            (rows.length === 0 ? (
+              <div className="lf-card lf-empty">
                 <CalendarClock className="lf-empty-icon" />
-                <p className="lf-empty-title">No deadlines yet</p>
-                <p className="lf-empty-desc">
-                  Create your first deadline to start tracking important dates.
-                </p>
-                <Link href="/deadlines/new" className="lf-btn lf-btn-gold">
-                  <Plus style={{ width: 16, height: 16 }} />
-                  Add First Deadline
+                <h2>No matching deadlines</h2>
+                <Link href="/deadlines/new" className="lf-btn lf-btn-primary">
+                  Set deadline
                 </Link>
               </div>
-            </div>
-          ) : (
-            <>
-              {/* Upcoming (pending) deadlines */}
-              {pending.length > 0 && (
-                <div className="lf-card">
-                  <h2
-                    className="text-lg font-bold mb-4"
-                    style={{ fontFamily: "var(--font-heading)", color: "var(--navy)" }}
-                  >
-                    Upcoming
-                  </h2>
-                  <div className="space-y-2">
-                    {pending.map((d) => {
-                      const overdue = isOverdue(d.dueDate, d.status);
-                      const ps = overdue
-                        ? { bg: "var(--danger-bg)", text: "var(--danger)" }
-                        : priorityStyles[d.priority] || priorityStyles.MEDIUM;
-                      return (
-                        <Link
-                          key={d.id}
-                          href={`/cases/${d.case.id}`}
-                          className="flex items-center gap-3 rounded-lg p-3 transition-colors no-underline"
+            ) : (
+              <section
+                className="lf-card agenda"
+                aria-label="Scheduled deadlines"
+              >
+                {rows.map((d) => {
+                  const closed =
+                    d.status === "CANCELLED" || d.status === "COMPLETED";
+                  const late =
+                    d.status === "OVERDUE" ||
+                    (!closed && d.dueDate.slice(0, 10) < workspaceDay());
+                  const Icon = closed
+                    ? CheckCircle2
+                    : late
+                      ? AlertTriangle
+                      : Clock;
+                  const style =
+                    priorityStyles[d.priority] || priorityStyles.MEDIUM;
+                  return (
+                    <Link
+                      href={`/cases/${d.case.id}`}
+                      key={d.id}
+                      className="overview-row"
+                    >
+                      <Icon
+                        size={18}
+                        color={
+                          closed
+                            ? "var(--text-muted)"
+                            : late
+                              ? "var(--danger)"
+                              : "var(--brand)"
+                        }
+                      />
+                      <div className="min-w-0 grow">
+                        <p>{d.title}</p>
+                        <small>
+                          {d.case.caseNumber} · {d.case.title}
+                        </small>
+                      </div>
+                      <span
+                        className="lf-badge"
+                        style={{ background: style.bg, color: style.text }}
+                      >
+                        {PRIORITY_LABELS[d.priority] || d.priority}
+                      </span>
+                      <div className="agenda-date">
+                        <b>{formatDate(d.dueDate)}</b>
+                        <small
                           style={{
-                            background: overdue ? "var(--danger-bg)" : "var(--bg-base)",
+                            color: late ? "var(--danger)" : "var(--muted)",
                           }}
                         >
-                          <div
-                            className="flex h-9 w-9 items-center justify-center rounded-full flex-shrink-0"
-                            style={{ background: ps.bg }}
-                          >
-                            {overdue ? (
-                              <AlertTriangle style={{ width: 17, height: 17, color: ps.text }} />
-                            ) : d.priority === "HIGH" || d.priority === "URGENT" ? (
-                              <AlertCircle style={{ width: 17, height: 17, color: ps.text }} />
-                            ) : d.priority === "MEDIUM" ? (
-                              <Clock style={{ width: 17, height: 17, color: ps.text }} />
-                            ) : (
-                              <CalendarClock style={{ width: 17, height: 17, color: ps.text }} />
-                            )}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p
-                              className="text-sm font-semibold"
-                              style={{ color: overdue ? "var(--danger)" : "var(--navy)" }}
-                            >
-                              {d.title}
-                              {overdue && (
-                                <span
-                                  className="ml-2 text-xs font-medium"
-                                  style={{ color: "var(--danger)" }}
-                                >
-                                  OVERDUE
-                                </span>
-                              )}
-                            </p>
-                            <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                              {d.case.title} &middot; {d.case.caseNumber}
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-2 flex-shrink-0">
-                            <span
-                              className="lf-badge"
-                              style={{ background: ps.bg, color: ps.text }}
-                            >
-                              {PRIORITY_LABELS[d.priority] || d.priority}
-                            </span>
-                            <span
-                              className="text-sm font-medium"
-                              style={{
-                                color: overdue ? "var(--danger)" : "var(--text-secondary)",
-                              }}
-                            >
-                              {formatDate(d.dueDate)}
-                            </span>
-                          </div>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* Completed deadlines */}
-              {completed.length > 0 && (
-                <div className="lf-card">
-                  <h2
-                    className="text-lg font-bold mb-4"
-                    style={{ fontFamily: "var(--font-heading)", color: "var(--navy)" }}
-                  >
-                    Completed
-                  </h2>
-                  <div className="space-y-2">
-                    {completed.map((d) => (
-                      <div
-                        key={d.id}
-                        className="flex items-center gap-3 rounded-lg p-3"
-                        style={{ background: "var(--bg-base)", opacity: 0.7 }}
-                      >
-                        <div
-                          className="flex h-9 w-9 items-center justify-center rounded-full flex-shrink-0"
-                          style={{ background: "var(--success-bg)" }}
-                        >
-                          <CheckCircle2
-                            style={{ width: 17, height: 17, color: "var(--success)" }}
-                          />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p
-                            className="text-sm font-semibold line-through"
-                            style={{ color: "var(--text-secondary)" }}
-                          >
-                            {d.title}
-                          </p>
-                          <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-                            {d.case.title} &middot; {formatDate(d.dueDate)}
-                          </p>
-                        </div>
-                        <span className="lf-badge lf-badge-green">Completed</span>
+                          {late ? "Overdue" : states[d.status]}
+                        </small>
                       </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </>
-          )}
+                    </Link>
+                  );
+                })}
+              </section>
+            ))}
+          <details className="deadline-tools">
+            <summary>Deadline calculator and calendar subscription</summary>
+            <div className="module-split mt-4">
+              <DeadlineCalculator />
+              <CalendarSubscribe />
+            </div>
+          </details>
         </>
       )}
     </div>

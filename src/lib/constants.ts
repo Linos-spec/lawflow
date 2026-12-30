@@ -28,6 +28,9 @@ export const CLIENT_TYPE_LABELS: Record<string, string> = {
   INDIVIDUAL: "Individual",
   BUSINESS_ENTITY: "Business Entity",
   GOVERNMENT: "Government",
+  NONPROFIT: "Nonprofit",
+  TRUST: "Trust",
+  ESTATE: "Estate",
 };
 
 export const DEADLINE_TYPE_LABELS: Record<string, string> = {

@@ -89,7 +89,7 @@ export default function ClientOverviewPage() {
       </Link>
 
       {/* Header */}
-      <div className="lf-card" style={{ padding: "1.5rem", marginBottom: "1.5rem", display: "flex", gap: "1.25rem", alignItems: "flex-start" }}>
+      <div className="lf-card record-heading" style={{ padding: "1.5rem", marginBottom: "1.5rem", display: "flex", gap: "1.25rem", alignItems: "flex-start" }}>
         <div style={{ width: 56, height: 56, borderRadius: 14, background: "var(--brand)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: "1.25rem", flexShrink: 0 }}>
           {getInitials(client.name)}
         </div>
@@ -135,7 +135,7 @@ export default function ClientOverviewPage() {
         ))}
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1.25rem" }}>
+      <div className="module-split">
         <Section title="Cases" icon={Briefcase} count={data.cases.length} empty="No cases yet.">
           {data.cases.map((c) => (
             <Row key={c.id} onClick={() => router.push(`/cases/${c.id}`)}>

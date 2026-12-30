@@ -252,7 +252,7 @@ export default function SettingsPage() {
           return (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
+              aria-pressed={activeTab === tab.id} onClick={() => setActiveTab(tab.id)}
               className={`lf-tab ${activeTab === tab.id ? "lf-tab-active" : ""}`}
             >
               <span className="flex items-center gap-2">

@@ -164,7 +164,7 @@ export default function LeadsPage() {
   const toggleChip = (c: string) => setChip((p) => (p === c ? null : c));
 
   return (
-    <div style={{ padding: "1.75rem", maxWidth: 1280, margin: "0 auto" }}>
+    <div style={{ maxWidth: 1440 }}>
       {/* Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, marginBottom: "1.25rem", flexWrap: "wrap" }}>
         <div>
@@ -185,7 +185,7 @@ export default function LeadsPage() {
       </div>
 
       {/* Stat tiles */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "0.75rem", marginBottom: "1rem" }}>
+      <div className="intake-stats" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "0.75rem", marginBottom: "1rem" }}>
         <Tile label="Need first response" value={String(stats.needFirstResponse)} sub={stats.oldestWaiting ? `Oldest waiting ${stats.oldestWaiting}` : "All caught up"} onClick={() => { setChip("needs"); setTab("all"); }} />
         <Tile label="Conflicts to review" value={String(stats.conflictsToReview)} sub="Block intake until cleared" danger={stats.conflictsToReview > 0} onClick={() => { setChip("conflict"); setTab("all"); }} />
         <Tile label="Consults scheduled" value={String(stats.consultsScheduled)} sub="On the calendar" onClick={() => { setChip("consult"); setTab("all"); }} />
@@ -223,7 +223,7 @@ export default function LeadsPage() {
             </button>
           ))}
         </div>
-        <input className="lf-input" style={{ maxWidth: 280, minWidth: 180 }} placeholder="Name, email, matter, opposing party" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="lf-input" style={{ maxWidth: 280, minWidth: 180 }} aria-label="Search leads" placeholder="Name, email, matter, opposing party" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
 
       {/* Quick chips */}
@@ -231,8 +231,8 @@ export default function LeadsPage() {
         {[["needs", "Needs first response"], ["conflict", "Conflict flagged"], ["consult", "Consult scheduled"], ["retained", "Retained"]].map(([k, label]) => (
           <button key={k} onClick={() => toggleChip(k)} style={{
             padding: "0.25rem 0.65rem", borderRadius: 999, fontSize: "0.75rem", fontWeight: 600, cursor: "pointer",
-            border: `1px solid ${chip === k ? "var(--gold)" : "var(--border-default)"}`,
-            background: chip === k ? "var(--gold)" : "transparent", color: chip === k ? "#fff" : "var(--text-secondary)",
+            border: `1px solid ${chip === k ? "var(--brand)" : "var(--border-default)"}`,
+            background: chip === k ? "var(--brand)" : "transparent", color: chip === k ? "#fff" : "var(--text-secondary)",
           }}>{label}</button>
         ))}
       </div>
@@ -245,7 +245,7 @@ export default function LeadsPage() {
       ) : (
         <div className="lf-card" style={{ padding: 0, overflow: "hidden" }}>
           <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
+            <table className="lf-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
               <thead>
                 <tr style={{ textAlign: "left", background: "var(--bg-base)", color: "var(--text-muted)", fontSize: "0.68rem", textTransform: "uppercase", letterSpacing: "0.04em" }}>
                   <Th>Lead / Contact</Th><Th>Matter / AI summary</Th><Th>Source / Received</Th><Th>AI score / Why</Th><Th>Conflict</Th><Th>Stage / Next step</Th><Th>Owner / Key date</Th><Th></Th>

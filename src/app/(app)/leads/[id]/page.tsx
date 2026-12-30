@@ -91,7 +91,7 @@ export default function LeadDetailPage() {
       </Link>
 
       {/* Header */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "1.5rem", gap: "1rem", flexWrap: "wrap" }}>
+      <div className="record-heading" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "1.5rem", gap: "1rem", flexWrap: "wrap" }}>
         <div>
           <h1 style={{ fontFamily: "var(--font-heading)", fontSize: "1.75rem", fontWeight: 700, color: "var(--navy)" }}>{lead.name}</h1>
           <div style={{ display: "flex", gap: "1rem", marginTop: "0.5rem", flexWrap: "wrap", color: "var(--text-secondary)", fontSize: "0.875rem" }}>
@@ -131,7 +131,7 @@ export default function LeadDetailPage() {
         )}
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1.5rem" }}>
+      <div className="module-split">
         {/* AI Qualification */}
         <div className="lf-card" style={{ padding: "1.5rem" }}>
           <h3 style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontFamily: "var(--font-heading)", fontSize: "1.05rem", fontWeight: 700, color: "var(--navy)", marginBottom: "1rem" }}>

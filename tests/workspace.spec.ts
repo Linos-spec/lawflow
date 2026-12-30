@@ -7,6 +7,7 @@ test("Firm overview, deadline filters, global lookup and case preview", async ({
   page,
   request,
 }) => {
+  test.setTimeout(210000);
   expect(process.env.LEGAL_TEST_DATABASE).toBe("isolated");
   expect(new URL(process.env.DATABASE_URL!).hostname).toBe("127.0.0.1");
   expect((await request.get("/api/v1/overview")).status()).toBe(401);
@@ -99,7 +100,7 @@ test("Firm overview, deadline filters, global lookup and case preview", async ({
         ),
       })),
     });
-    await db.billingRecord.create({
+    const invoice = await db.billingRecord.create({
       data: {
         firmId,
         clientId: client.id,
@@ -171,6 +172,157 @@ test("Firm overview, deadline filters, global lookup and case preview", async ({
       .getByRole("button", { name: "Preview Harbor lease renewal" })
       .click();
     await shot("workspace-preview");
+    await page.keyboard.press("Escape");
+    const lead = await db.lead.create({
+      data: { firmId, name: "Taylor Grant", email: "taylor@example.invalid" },
+    });
+    const portalToken = randomUUID();
+    await db.case.update({
+      where: { id: cases[1].id },
+      data: { portalEnabled: true, portalToken },
+    });
+    const doc = await db.document.create({
+      data: {
+        firmId,
+        caseId: cases[1].id,
+        clientId: client.id,
+        title: "Office lease",
+        documentType: "CONTRACT",
+        originalName: "lease.txt",
+      },
+    });
+    const version = await db.documentVersion.create({
+      data: {
+        documentId: doc.id,
+        versionNumber: 1,
+        fileName: "lease.txt",
+        mimeType: "text/plain",
+        size: 7,
+        data: Buffer.from("Example"),
+      },
+    });
+    await db.document.update({
+      where: { id: doc.id },
+      data: { currentVersionId: version.id },
+    });
+    const signing = await db.signatureRequest.create({
+      data: { firmId, documentId: doc.id, signerName: "Taylor Grant" },
+    });
+    await db.client.createMany({
+      data: Array.from({ length: 52 }, (_, i) => ({
+        firmId,
+        name: "Example client " + i,
+        clientType: "INDIVIDUAL" as const,
+      })),
+    });
+    const paths = [
+      "/clients",
+      "/clients/new",
+      "/clients/" + client.id,
+      "/clients/" + client.id + "/edit",
+      "/documents",
+      "/documents/" + doc.id,
+      "/deliveries",
+      "/billing",
+      "/billing/new",
+      "/billing/" + invoice.id,
+      "/deadlines",
+      "/deadlines/new",
+      "/leads",
+      "/leads/" + lead.id,
+      "/intake",
+      "/intake/new",
+      "/ai-intake",
+      "/ai",
+      "/ai-employee",
+      "/ai-employee/review",
+      "/settings",
+      "/help",
+      "/cases/new",
+      "/cases/import",
+      "/cases/" + cases[1].id,
+      "/cases/" + cases[1].id + "/draft",
+      "/portal/" + portalToken,
+      "/sign/" + signing.token,
+      "/consult/" + firm.publicId,
+      "/admin",
+    ];
+    const failures: string[] = [];
+    for (const path of paths) {
+      const response = await page.goto(path);
+      expect(response?.status(), path).toBe(200);
+      const slug = path.split("/")[1];
+      await page.waitForLoadState("networkidle");
+      await expect(page.locator("body")).not.toContainText("Application error");
+      if (path === "/billing/" + invoice.id)
+        await expect(page.getByText("Due: Not set")).toBeVisible();
+      if (path === "/billing") {
+        await expect(page.getByText("$1,250.00")).toBeVisible();
+        await page
+          .getByRole("button", { name: "Partial", exact: true })
+          .click();
+        await expect(page.getByRole("link", { name: "INV-948" })).toBeVisible();
+      }
+      if (path === "/clients") {
+        await expect(page.getByText(/of 53 clients/)).toBeVisible();
+        await page.getByLabel("Search clients", { exact: true }).fill("Alder");
+        await expect(
+          page.getByRole("link", { name: "Alder & Co.", exact: true }),
+        ).toBeVisible();
+        await page.getByLabel("Search clients", { exact: true }).fill("");
+        await expect(page.getByText(/of 53 clients/)).toBeVisible();
+      }
+      if (path === "/deadlines") {
+        await page
+          .getByRole("button", { name: "Overdue", exact: true })
+          .click();
+        await expect(page.getByText(tasks[0])).toBeVisible();
+        await expect(page.getByText(tasks[1])).toHaveCount(0);
+        await page.getByRole("button", { name: "All", exact: true }).click();
+        await expect(page.getByText(tasks[1])).toBeVisible();
+      }
+      if (path === "/documents") {
+        await page.getByRole("button", { name: /Contracts/ }).click();
+        await expect(
+          page.getByText("Office lease", { exact: true }),
+        ).toBeVisible();
+      }
+      if (path === "/settings") {
+        for (const tab of await page.locator(".lf-tabs button").all()) {
+          await tab.click();
+          await expect(tab).toHaveAttribute("aria-pressed", "true");
+        }
+      }
+      if (slug === "sign")
+        await expect(page.getByText(/Please review and/)).toBeVisible();
+      if (slug === "portal")
+        await expect(page.getByText(/Your case portal/)).toBeVisible();
+      const file =
+        slug +
+        (path.split("/").length > 3
+          ? "-" + path.split("/")[3]
+          : path.split("/").length > 2
+            ? "-" +
+              (["new", "import", "review"].includes(path.split("/")[2])
+                ? path.split("/")[2]
+                : "detail")
+            : "");
+      if (process.env.WORKSPACE_SHOTS) await shot("module-" + file);
+      for (const width of [390, 1024, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        const overflow = await page.evaluate(() => {
+          const el =
+            document.querySelector("main#main-content") ??
+            document.documentElement;
+          return el.scrollWidth - el.clientWidth;
+        });
+        if (overflow > 2)
+          failures.push(file + " " + width + " overflows " + overflow);
+        if (width === 390 && process.env.WORKSPACE_SHOTS)
+          await shot("mobile-" + file);
+      }
+    }
+    expect(failures).toEqual([]);
     expect(errors).toEqual([]);
   } finally {
     await db.auditLog.deleteMany({ where: { firmId: cleanupFirm } });

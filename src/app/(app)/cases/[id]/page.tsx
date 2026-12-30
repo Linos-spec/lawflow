@@ -168,8 +168,8 @@ export default function CaseWorkspace() {
       <input ref={fileInput} type="file" hidden onChange={(e) => e.target.files?.[0] && onUpload(e.target.files[0])} />
 
       {/* Header */}
-      <div style={{ display: "flex", alignItems: "flex-start", gap: "0.75rem", marginBottom: "0.75rem" }}>
-        <Link href="/cases" style={{ color: "var(--text-muted)", marginTop: 4 }}><ArrowLeft style={{ width: 20, height: 20 }} /></Link>
+      <div className="record-heading" style={{ display: "flex", alignItems: "flex-start", gap: "0.75rem", marginBottom: "0.75rem" }}>
+        <Link href="/cases" aria-label="Back to cases" style={{ color: "var(--text-muted)", marginTop: 4 }}><ArrowLeft style={{ width: 20, height: 20 }} /></Link>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
             <h1 style={{ fontFamily: "var(--font-heading)", fontSize: "1.5rem", fontWeight: 700, color: "var(--navy)" }}>{c.title}</h1>
@@ -190,11 +190,11 @@ export default function CaseWorkspace() {
       </div>
 
       {/* Tab bar */}
-      <div style={{ display: "flex", gap: 2, borderBottom: "1px solid var(--border-default)", marginBottom: "1.25rem", overflowX: "auto" }}>
+      <div className="record-tabs" style={{ display: "flex", gap: 2, borderBottom: "1px solid var(--border-default)", marginBottom: "1.25rem", overflowX: "auto" }}>
         {TABS.map((t) => {
           const on = tab === t.key; const Icon = t.icon;
           return (
-            <button key={t.key} onClick={() => setTab(t.key)} style={{ display: "flex", alignItems: "center", gap: 6, padding: "0.6rem 0.85rem", fontSize: "0.85rem", fontWeight: on ? 700 : 500, color: on ? "var(--navy)" : "var(--text-secondary)", background: "none", border: "none", borderBottom: on ? "2px solid var(--gold)" : "2px solid transparent", cursor: "pointer", whiteSpace: "nowrap", marginBottom: -1 }}>
+            <button key={t.key} aria-pressed={on} onClick={() => setTab(t.key)} style={{ display: "flex", alignItems: "center", gap: 6, padding: "0.6rem 0.85rem", fontSize: "0.85rem", fontWeight: on ? 700 : 500, color: on ? "var(--navy)" : "var(--text-secondary)", background: "none", border: "none", borderBottom: on ? "2px solid var(--gold)" : "2px solid transparent", cursor: "pointer", whiteSpace: "nowrap", marginBottom: -1 }}>
               <Icon style={{ width: 15, height: 15 }} /> {t.label}
             </button>
           );
@@ -203,7 +203,7 @@ export default function CaseWorkspace() {
 
       {/* ── OVERVIEW ── */}
       {tab === "overview" && (
-        <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "1.25rem", alignItems: "start" }}>
+        <div className="module-split asymmetric">
           <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
             {/* Next deadline */}
             <Card>
@@ -405,7 +405,7 @@ export default function CaseWorkspace() {
 
       {/* ── PEOPLE ── */}
       {tab === "people" && (
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1.25rem", alignItems: "start" }}>
+        <div className="module-split">
           <Card>
             <H2>Client</H2>
             <p style={{ fontWeight: 600, color: "var(--navy)" }}>{c.client.name}</p>

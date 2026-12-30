@@ -1,17 +1,20 @@
+import { dayBoundary } from "@/lib/workspace-date";
 import { prisma } from "@/lib/prisma";
 import { getOrgFirmIds, unauthorizedResponse } from "@/lib/auth-guard";
 import { successResponse } from "@/lib/api/response";
 
-export async function GET() {
+export async function GET(request: Request) {
   const ctx = await getOrgFirmIds();
   if (!ctx?.firmId) return unauthorizedResponse();
   const firmId = ctx.firmId;
+  const day = dayBoundary(new URL(request.url).searchParams.get("day"));
   const [
     statuses,
     recent,
     late,
     upcoming,
-    counts,
+    pending,
+    overdue,
     unpaid,
     overdueInvoices,
     signatures,
@@ -35,7 +38,13 @@ export async function GET() {
       },
     }),
     prisma.deadline.findMany({
-      where: { firmId, status: "OVERDUE" },
+      where: {
+        firmId,
+        OR: [
+          { status: "OVERDUE" },
+          { status: "PENDING", dueDate: { lt: day } },
+        ],
+      },
       orderBy: { dueDate: "asc" },
       take: 5,
       select: {
@@ -48,7 +57,7 @@ export async function GET() {
       },
     }),
     prisma.deadline.findMany({
-      where: { firmId, status: "PENDING" },
+      where: { firmId, status: "PENDING", dueDate: { gte: day } },
       orderBy: { dueDate: "asc" },
       take: 5,
       select: {
@@ -60,11 +69,17 @@ export async function GET() {
         case: { select: { id: true, title: true, caseNumber: true } },
       },
     }),
-    prisma.deadline.groupBy({
-      by: ["status"],
-      where: { firmId },
-      _count: true,
-      orderBy: { status: "asc" },
+    prisma.deadline.count({
+      where: { firmId, status: "PENDING", dueDate: { gte: day } },
+    }),
+    prisma.deadline.count({
+      where: {
+        firmId,
+        OR: [
+          { status: "OVERDUE" },
+          { status: "PENDING", dueDate: { lt: day } },
+        ],
+      },
     }),
     prisma.billingRecord.aggregate({
       where: {
@@ -80,11 +95,11 @@ export async function GET() {
   return successResponse({
     statuses,
     recent,
-    deadlines: [...late, ...upcoming],
+    deadlines: [...late.map((d) => ({ ...d, status: "OVERDUE" })), ...upcoming],
     signatures,
     overdueInvoices,
-    pending: counts.find((c) => c.status === "PENDING")?._count ?? 0,
-    overdue: counts.find((c) => c.status === "OVERDUE")?._count ?? 0,
+    pending,
+    overdue,
     unpaid: unpaid._count,
     outstanding:
       unpaid._sum.totalAmount?.minus(unpaid._sum.paidAmount ?? 0).toNumber() ??

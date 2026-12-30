@@ -11,7 +11,7 @@ import { formatCurrency, formatDate } from "@/lib/utils";
 interface LineItem { id: string; description: string; quantity: number; rate: number; amount: number; }
 interface Invoice {
   id: string; invoiceNumber: string; totalAmount: number; paidAmount: number; paymentStatus: string;
-  issueDate: string | null; dueDate: string; notes: string | null;
+  issueDate: string | null; dueDate: string | null; notes: string | null;
   client: { name: string; email: string | null; address: string | null; company: string | null } | null;
   case: { title: string; caseNumber: string } | null;
   lineItems: LineItem[];
@@ -89,7 +89,7 @@ export default function InvoiceDetailPage() {
           </div>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem", marginTop: "1.75rem" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(230px,100%),1fr))", gap: "1rem", marginTop: "1.75rem" }}>
           <div>
             <p style={{ fontSize: "0.72rem", textTransform: "uppercase", letterSpacing: "0.04em", color: "var(--text-muted)", fontWeight: 700, marginBottom: 4 }}>Bill to</p>
             <p style={{ fontWeight: 600, color: "var(--navy)" }}>{inv.client?.name || "—"}</p>
@@ -100,7 +100,7 @@ export default function InvoiceDetailPage() {
           <div style={{ textAlign: "right" }}>
             {inv.case && <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)" }}>Matter: <span style={{ color: "var(--navy)", fontWeight: 600 }}>{inv.case.title}</span> · {inv.case.caseNumber}</p>}
             <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)", marginTop: 6 }}>Issued: {inv.issueDate ? formatDate(inv.issueDate) : "—"}</p>
-            <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)" }}>Due: {formatDate(inv.dueDate)}</p>
+            <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)" }}>Due: {inv.dueDate ? formatDate(inv.dueDate) : "Not set"}</p>
           </div>
         </div>
 

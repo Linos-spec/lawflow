@@ -4,7 +4,7 @@ import { useState, Suspense } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Scale, Loader2, CheckCircle2 } from "lucide-react";
+import { Landmark, Loader2, CheckCircle2 } from "lucide-react";
 
 export default function LoginPage() {
   return (
@@ -63,7 +63,7 @@ function LoginForm() {
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        background: "linear-gradient(135deg, var(--bg-base) 0%, #EDE9E0 100%)",
+        background: "var(--bg-base)",
         padding: "1.5rem",
       }}
     >
@@ -81,7 +81,7 @@ function LoginForm() {
               justifyContent: "center",
             }}
           >
-            <Scale style={{ width: 28, height: 28, color: "#fff" }} />
+            <Landmark style={{ width: 28, height: 28, color: "var(--gold-light)" }} />
           </div>
           <h1
             style={{
@@ -102,7 +102,7 @@ function LoginForm() {
               marginTop: "0.25rem",
             }}
           >
-            Sign in to your account
+            Access your firm’s workspace
           </p>
         </div>
 

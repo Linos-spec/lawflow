@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Toaster } from "sonner";
 import "./globals.css";
+import "./modules.css";
 import { PwaClient } from "@/components/pwa/pwa-client";
 
 export const metadata: Metadata = {

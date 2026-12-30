@@ -250,7 +250,7 @@ export default function NewCaseWizard() {
 
         {/* STEP 2 — MATTER DETAILS */}
         {step === 1 && (
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
+          <div className="module-split">
             <div style={{ gridColumn: "1 / -1" }}><Field label="Case / matter title *"><input value={form.title} onChange={(e) => set("title", e.target.value)} placeholder="e.g. Martinez v. Acme Corp" style={inputStyle} /></Field></div>
             <Field label="Practice area">
               <select value={form.caseType} onChange={(e) => set("caseType", e.target.value)} style={inputStyle}>
@@ -292,7 +292,7 @@ export default function NewCaseWizard() {
               <AlertTriangle style={{ width: 17, height: 17, color: "var(--warning, #b45309)", flexShrink: 0, marginTop: 1 }} />
               <p style={{ fontSize: "0.82rem", color: "#92400e" }}><strong>Verify every date.</strong> Dates entered here — and any the AI suggests — must be confirmed against the governing court rules and the official record. Linoscore is not legal advice.</p>
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
+            <div className="module-split">
               <Field label="Date opened"><input type="date" value={form.openedDate} onChange={(e) => set("openedDate", e.target.value)} style={inputStyle} /></Field>
               <Field label="Incident or filing date"><input type="date" value={form.filingDate} onChange={(e) => set("filingDate", e.target.value)} style={inputStyle} /></Field>
               <Field label="Statute-of-limitations date"><input type="date" value={form.statuteOfLimitations} onChange={(e) => set("statuteOfLimitations", e.target.value)} style={inputStyle} /></Field>
@@ -303,7 +303,7 @@ export default function NewCaseWizard() {
                 </select>
               </Field>
             </div>
-            <div style={{ borderTop: "1px solid var(--border-light)", paddingTop: "1rem", display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
+            <div style={{ borderTop: "1px solid var(--border-light)", paddingTop: "1rem", display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(230px,100%),1fr))", gap: "1rem" }}>
               <Field label="Next deadline (optional)"><input value={form.nextDeadlineTitle} onChange={(e) => set("nextDeadlineTitle", e.target.value)} placeholder="e.g. Answer due" style={inputStyle} /></Field>
               <Field label="Next deadline date"><input type="date" value={form.nextDeadlineDate} onChange={(e) => set("nextDeadlineDate", e.target.value)} style={inputStyle} /></Field>
             </div>
@@ -320,7 +320,7 @@ export default function NewCaseWizard() {
                 ))}
               </div>
             </Field>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
+            <div className="module-split">
               {form.billingType === "HOURLY" && <Field label="Hourly rate ($)"><input type="number" value={form.hourlyRate} onChange={(e) => set("hourlyRate", e.target.value)} placeholder="e.g. 350" style={inputStyle} /></Field>}
               {form.billingType === "FLAT_FEE" && <Field label="Flat fee ($)"><input type="number" value={form.flatFee} onChange={(e) => set("flatFee", e.target.value)} placeholder="e.g. 2500" style={inputStyle} /></Field>}
               {form.billingType === "CONTINGENCY" && <Field label="Contingency (%)"><input type="number" value={form.contingencyPct} onChange={(e) => set("contingencyPct", e.target.value)} placeholder="e.g. 33" style={inputStyle} /></Field>}

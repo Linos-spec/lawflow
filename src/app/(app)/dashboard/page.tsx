@@ -1,4 +1,5 @@
 "use client";
+import { workspaceDay } from "@/lib/workspace-date";
 
 import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
@@ -127,7 +128,7 @@ export default function DashboardPage() {
   useEffect(() => {
     const controller = new AbortController();
     const signal = controller.signal;
-    fetch("/api/v1/overview", { signal })
+    fetch("/api/v1/overview?day="+workspaceDay(), { signal })
       .then((r) => r.json())
       .then((j) => {
         if (!j.success) throw Error();

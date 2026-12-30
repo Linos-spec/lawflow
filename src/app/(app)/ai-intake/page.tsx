@@ -136,11 +136,11 @@ export default function AiIntakePage() {
       />
 
       {/* Summary cards */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "1rem", marginBottom: "1.25rem" }}>
+      <div className="intake-stats" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(185px,100%),1fr))", gap: "1rem", marginBottom: "1.25rem" }}>
         {SUMMARY_CARDS.map((c) => {
           const active = filter === c.key;
           return (
-            <button key={c.key} onClick={() => setFilter(active ? "" : c.key)} className="lf-card" style={{ textAlign: "left", cursor: "pointer", border: active ? "1px solid var(--gold)" : "1px solid var(--border-default)", boxShadow: active ? "inset 3px 0 0 var(--gold)" : undefined }}>
+            <button key={c.key} aria-pressed={active} onClick={() => setFilter(active ? "" : c.key)} className="lf-card" style={{ textAlign: "left", cursor: "pointer", border: active ? "1px solid var(--gold)" : "1px solid var(--border-default)", boxShadow: active ? "inset 3px 0 0 var(--gold)" : undefined }}>
               <p style={{ fontSize: "0.8rem", color: "var(--text-secondary)", fontWeight: 500 }}>{c.label}</p>
               <p style={{ fontSize: "1.75rem", fontWeight: 800, fontFamily: "var(--font-heading)", color: "var(--navy)", marginTop: 2 }}>{counts[c.key] ?? 0}</p>
             </button>
@@ -149,9 +149,9 @@ export default function AiIntakePage() {
       </div>
 
       {/* Workspace: queue + detail */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 430px", gap: "1.25rem", alignItems: "start" }}>
+      <div className="module-split intake-split">
         {/* Queue */}
-        <div className="lf-card" style={{ padding: 0, overflow: "hidden" }}>
+        <div className="lf-card" style={{ padding: 0, overflowX: "auto" }}>
           <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", padding: "0.85rem 1rem", borderBottom: "1px solid var(--border-default)" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flex: 1, border: "1px solid var(--border-default)", borderRadius: 8, padding: "0.15rem 0.6rem", background: "var(--bg-base)" }}>
               <Search style={{ width: 15, height: 15, color: "var(--text-muted)" }} />
@@ -169,7 +169,7 @@ export default function AiIntakePage() {
               <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)", marginTop: 4 }}>Share your public intake link from the Leads page, or add one manually.</p>
             </div>
           ) : (
-            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+            <table className="lf-table" style={{ width: "100%", borderCollapse: "collapse" }}>
               <thead>
                 <tr style={{ fontSize: "0.7rem", textTransform: "uppercase", letterSpacing: "0.04em", color: "var(--text-secondary)", textAlign: "left" }}>
                   <th style={{ padding: "0.6rem 1rem", fontWeight: 700 }}>Prospect</th>

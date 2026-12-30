@@ -71,7 +71,7 @@ export default function AiPage() {
             className="mt-1 text-sm"
             style={{ color: "var(--text-secondary)" }}
           >
-            Powered by AI to help you work smarter and faster
+            Choose a tool to review cases, draft documents or qualify leads.
           </p>
         </div>
       </div>
