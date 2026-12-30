@@ -1,3 +1,5 @@
+import sharp from "sharp";
+import { invoiceMessage } from "../src/lib/invoice-email";
 import { writeFile } from "node:fs/promises";
 import { PDFParse } from "pdf-parse";
 import { POLICY_VERSION } from "../src/lib/policies";
@@ -33,10 +35,16 @@ async function readInvoicePdf(raw: string, number: string, sample: string) {
       "Sample <Client>",
       "Apr 2, 2030",
       "Balance due",
+      "firm@example.invalid",
+      "555-0101",
+      "12 Example Road",
+      "example.invalid/office",
+      "Payment instructions",
+      "Include the invoice number",
     ])
       expect(text).toContain(item);
     expect(text).not.toMatch(
-      /Internal only|Private case notes|Test lease|@example.invalid/,
+      /Internal only|Private case notes|Test lease|client@example.invalid/,
     );
     return { text, total };
   } finally {
@@ -154,9 +162,38 @@ test("Firm workflows from intake to payment and invoice email", async ({
       expect((await call("me")).name).toBe("Test Lawyer");
       await call("firm", "PATCH", {
         phone: "555-0101",
+        address: "12 Example Road",
+        website: "https://example.invalid/office",
         aiAutoCreateMatter: true,
       });
       expect((await call("firm")).phone).toBe("555-0101");
+      await call(
+        "firm",
+        "PATCH",
+        { invoiceLogo: "data:image/png;base64,AAAA" },
+        400,
+      );
+      await page.goto("/settings?tab=firm");
+      await expect(page.locator('input[type="tel"]')).toHaveValue("555-0101");
+      const logo = await sharp({
+        create: { width: 800, height: 300, channels: 3, background: "#102640" },
+      })
+        .png()
+        .toBuffer();
+      await page
+        .locator("#invoice-logo")
+        .setInputFiles({
+          name: "sample.png",
+          mimeType: "image/png",
+          buffer: logo,
+        });
+      await expect(page.getByAltText("Invoice logo preview")).toBeVisible();
+      await page
+        .locator("#payment-instructions")
+        .fill("Include the invoice number\nAsk our team <billing>.");
+      await page.getByRole("button", { name: "Save Changes" }).click();
+      await expect(page.getByText("Firm details saved")).toBeVisible();
+      expect((await call("firm")).invoiceLogo).toMatch(/^data:image\/png/);
       await call("firm/users");
       await call("subscription");
       for (const option of ["checkout", "portal"]) {
@@ -421,6 +458,10 @@ test("Firm workflows from intake to payment and invoice email", async ({
       expect(attachment.total).toBe(1);
       expect(attachment.text).toContain("Review <draft>");
       expect(attachment.text).toContain("$200.00");
+      expect(mail.raw).toContain("Content-ID: <invoice-logo@linoscore.com>");
+      expect(mail.body).toContain("cid:invoice-logo@linoscore.com");
+      expect(mail.body).toContain("Ask our team &lt;billing&gt;");
+      expect(mail.body).toContain("12 Example Road");
       expect(mail.to).toEqual([recipient]);
       expect(mail.body).toContain(inv.invoiceNumber);
       expect(mail.body).toContain("200.00");
@@ -482,6 +523,19 @@ test("Firm workflows from intake to payment and invoice email", async ({
           })
         ).status(),
       ).toBe(409);
+      await call("firm", "PATCH", {
+        invoiceLogo: null,
+        paymentInstructions: null,
+      });
+      const record = await db.billingRecord.findUniqueOrThrow({
+        where: { id: inv.id },
+        include: { lineItems: true, firm: true, client: true },
+      });
+      expect(invoiceMessage(record).inlineLogo).toHaveLength(0);
+      expect(invoiceMessage(record).text).toContain("contact the firm");
+      expect(
+        invoiceMessage({ ...record, paidAmount: record.totalAmount }).html,
+      ).not.toContain("Payment instructions");
       await db.client.update({
         where: { id: client.id },
         data: { email: null },

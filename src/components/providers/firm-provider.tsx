@@ -8,6 +8,8 @@ export interface Firm {
   email: string | null;
   phone: string | null;
   website: string | null;
+  invoiceLogo?: string | null;
+  paymentInstructions?: string | null;
   address: string | null;
   calendlyUrl?: string | null;
   calendlyConnected?: boolean;

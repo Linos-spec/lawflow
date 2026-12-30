@@ -49,7 +49,12 @@ export async function sendEmail(msg: {
   subject: string;
   html: string;
   text: string;
-  attachments?: { filename: string; content: Buffer; contentType: string }[];
+  attachments?: {
+    filename: string;
+    content: Buffer;
+    contentType: string;
+    cid?: string;
+  }[];
 }): Promise<{ delivered: boolean }> {
   if (!mailerConfigured()) {
     console.warn("SMTP is not configured. Email delivery skipped.");

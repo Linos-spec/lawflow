@@ -20,6 +20,9 @@ export async function invoicePdf({
   headings,
   lines,
   summary,
+  logo,
+  contact,
+  payment,
 }: ReturnType<typeof invoiceMessage>["pdf"]) {
   const cells = (row: string[], header = false): TableCell[] =>
     row.map((text, i) => ({
@@ -65,7 +68,27 @@ export async function invoicePdf({
       ],
     }),
     content: [
-      { text: firm, bold: true, fontSize: 21 },
+      {
+        columns: [
+          ...(logo
+            ? [{ image: logo, fit: [115, 62] as [number, number], width: 115 }]
+            : []),
+          {
+            width: "*",
+            stack: [
+              { text: firm, bold: true, fontSize: 20 },
+              {
+                text: contact.join("\n"),
+                fontSize: 10,
+                color: muted,
+                lineHeight: 1.18,
+                margin: [0, 4, 0, 0],
+              },
+            ],
+          },
+        ],
+        columnGap: 18,
+      },
       {
         text: "INVOICE",
         characterSpacing: 2,
@@ -126,6 +149,41 @@ export async function invoicePdf({
         },
         layout: "noBorders",
       },
+      ...(payment
+        ? [
+            {
+              margin: [0, 20, 0, 0] as [number, number, number, number],
+              table: {
+                headerRows: 1,
+                keepWithHeaderRows: 1,
+                widths: ["*"],
+                body: [
+                  [
+                    {
+                      text: "Payment instructions",
+                      bold: true,
+                      fontSize: 12,
+                      color: navy,
+                      fillColor: pale,
+                      margin: [10, 8, 10, 2],
+                    },
+                  ],
+                  [
+                    {
+                      text: payment,
+                      fontSize: 10,
+                      lineHeight: 1.25,
+                      color: navy,
+                      fillColor: pale,
+                      margin: [10, 0, 10, 8],
+                    },
+                  ],
+                ],
+              },
+              layout: "noBorders",
+            } as import("pdfmake/interfaces").Content,
+          ]
+        : []),
     ],
   };
   const doc = printer.createPdfKitDocument(definition);

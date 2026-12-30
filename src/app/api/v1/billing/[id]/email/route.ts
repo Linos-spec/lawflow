@@ -44,7 +44,17 @@ export async function POST(
       where: { id, firmId, client: { firmId }, case: { firmId } },
       include: {
         lineItems: true,
-        firm: { select: { name: true, email: true } },
+        firm: {
+          select: {
+            name: true,
+            email: true,
+            address: true,
+            phone: true,
+            website: true,
+            invoiceLogo: true,
+            paymentInstructions: true,
+          },
+        },
         client: { select: { email: true, name: true } },
         case: { select: { clientId: true } },
       },
@@ -117,10 +127,10 @@ export async function POST(
     };
   });
   if (!result.mail) return errorResponse(result.error, result.status);
-  const { pdf, ...message } = result.mail;
+  const { pdf, inlineLogo, ...message } = result.mail;
   const attachment = await invoicePdf(pdf).catch(() => null);
   const { delivered } = attachment
-    ? await sendEmail({ ...message, attachments: [attachment] })
+    ? await sendEmail({ ...message, attachments: [...inlineLogo, attachment] })
     : { delivered: false };
   const action = delivered ? "invoice.email.accepted" : "invoice.email.failed";
   await prisma.auditLog

@@ -14,7 +14,15 @@ function escape(value: string) {
 export function invoiceMessage(
   inv: BillingRecord & {
     lineItems: BillingLineItem[];
-    firm: { name: string };
+    firm: {
+      name: string;
+      address?: string | null;
+      email?: string | null;
+      phone?: string | null;
+      website?: string | null;
+      invoiceLogo?: string | null;
+      paymentInstructions?: string | null;
+    };
     client: { name: string };
   },
 ) {
@@ -42,17 +50,58 @@ export function invoiceMessage(
     "Due " + due,
   ];
   const headings = ["Description", "Qty", "Rate", "Amount"];
+  const contact = [
+    inv.firm.address,
+    inv.firm.phone,
+    inv.firm.email,
+    inv.firm.website,
+  ]
+    .map((value) => value?.trim() || "")
+    .filter(Boolean);
+  const logo = inv.firm.invoiceLogo || null;
+  const payment = inv.totalAmount.gt(inv.paidAmount)
+    ? inv.firm.paymentInstructions?.trim() ||
+      "Please contact the firm to arrange payment and reference " +
+        subject +
+        "."
+    : "";
   const text = [
-    ...intro,
+    intro[0],
+    ...contact,
+    "",
+    ...intro.slice(1),
     "",
     ...[headings, ...lines, ...summary].map((r) => r.join(" | ")),
+    ...(payment ? ["", "Payment instructions", payment] : []),
   ].join("\n");
   const html = `<div style="font:15px Arial,sans-serif;color:#102640;max-width:660px;margin:auto">
-    <div style="background:#102640;color:white;padding:18px;border-bottom:3px solid #d1a753">${escape(inv.firm.name)}</div>
+    <div style="border-top:4px solid #102640;border-bottom:2px solid #d1a753;background:white;padding:18px 10px">
+      ${logo ? '<img src="cid:invoice-logo@linoscore.com" alt="Firm logo" style="display:block;max-width:190px;max-height:80px;margin-bottom:12px">' : ""}
+      <strong style="font-size:21px">${escape(inv.firm.name)}</strong>
+      <div style="font-size:13px;color:#495f74;line-height:1.6;overflow-wrap:anywhere">${contact.map(escape).join("<br>")}</div>
+    </div>
     <h2>${escape(subject)}</h2><p>${intro.slice(2).map(escape).join("<br>")}</p>
     <table width="100%" cellpadding="6" style="border-collapse:collapse;font-size:14px">
-    <thead><tr style="background:#edf3fa">${headings.map((h) => `<th align="left">${h}</th>`).join("")}</tr></thead>
-    <tbody>${lines.map((r) => `<tr>${r.map((v) => `<td style="border-bottom:1px solid #dce4ee;overflow-wrap:anywhere">${escape(v)}</td>`).join("")}</tr>`).join("")}
-    ${summary.map(([label, value]) => `<tr><th colspan="3" align="right">${label}</th><td>${value}</td></tr>`).join("")}</tbody></table></div>`;
-  return { subject, html, text, pdf: { intro, headings, lines, summary } };
+    <thead><tr style="background:#edf3fa">${headings.map((h,i) => `<th align="${i ? "right" : "left"}">${h}</th>`).join("")}</tr></thead>
+    <tbody>${lines.map((r) => `<tr>${r.map((v,i) => `<td style="border-bottom:1px solid #dce4ee;${i ? "white-space:nowrap;text-align:right" : "overflow-wrap:anywhere"}">${escape(v)}</td>`).join("")}</tr>`).join("")}
+    ${summary.map(([label, value]) => `<tr><th colspan="3" align="right">${label}</th><td style="white-space:nowrap;text-align:right">${value}</td></tr>`).join("")}</tbody></table>
+    ${payment ? `<div style="padding:16px;margin-top:20px;background:#edf3fa;border-left:3px solid #c79842;line-height:1.5;overflow-wrap:anywhere"><strong>Payment instructions</strong><br>${escape(payment).replace(/\r?\n/g, "<br>")}</div>` : ""}
+    </div>`;
+  const inlineLogo = logo
+    ? [
+        {
+          filename: "firm-logo.png",
+          contentType: "image/png",
+          cid: "invoice-logo@linoscore.com",
+          content: Buffer.from(logo.split(",")[1], "base64"),
+        },
+      ]
+    : [];
+  return {
+    subject,
+    html,
+    text,
+    inlineLogo,
+    pdf: { intro, headings, lines, summary, logo, contact, payment },
+  };
 }

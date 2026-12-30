@@ -204,10 +204,11 @@ export default function SettingsPage() {
   }
 
   // ── Firm details (admin) ──
-  const [firmForm, setFirmForm] = useState({ name: "", email: "", address: "", phone: "", website: "" });
+  const [firmForm, setFirmForm] = useState({ name: "", email: "", address: "", phone: "", website: "", invoiceLogo: "", paymentInstructions: "" });
+  const [readingLogo, setReadingLogo] = useState(false);
   const [savingFirm, setSavingFirm] = useState(false);
   useEffect(() => {
-    if (firm) setFirmForm({ name: firm.name || "", email: firm.email || "", address: firm.address || "", phone: firm.phone || "", website: firm.website || "" });
+    if (firm) setFirmForm({ name: firm.name || "", email: firm.email || "", address: firm.address || "", phone: firm.phone || "", website: firm.website || "", invoiceLogo: firm.invoiceLogo || "", paymentInstructions: firm.paymentInstructions || "" });
   }, [firm]);
   async function saveFirm() {
     if (!isAdmin || savingFirm) return;
@@ -221,6 +222,8 @@ export default function SettingsPage() {
           phone: firmForm.phone.trim() || null,
           address: firmForm.address.trim() || null,
           website: firmForm.website.trim() || null,
+          ...(firmForm.invoiceLogo !== (firm?.invoiceLogo || "") && {invoiceLogo: firmForm.invoiceLogo || null}),
+          ...(firmForm.paymentInstructions.trim() !== (firm?.paymentInstructions || "") && {paymentInstructions: firmForm.paymentInstructions.trim() || null}),
         }),
       });
       const j = await res.json().catch(() => ({}));
@@ -360,9 +363,40 @@ export default function SettingsPage() {
                   value={firmForm.website} onChange={(e) => setFirmForm((f) => ({ ...f, website: e.target.value }))} />
               </div>
             </div>
+            <section className="space-y-3 border-t pt-5">
+              <h3 className="font-semibold">Invoice emails and PDFs</h3>
+              <p className="text-sm">Clients will see the firm contact details above, this logo and these payment instructions.</p>
+              <label className="lf-label" htmlFor="invoice-logo">Firm logo (PNG or JPEG, up to 2 MB)</label>
+              <input id="invoice-logo" type="file" className="lf-input" accept="image/png,image/jpeg" disabled={!isAdmin || readingLogo || savingFirm}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (!file) return;
+                  if (!["image/png","image/jpeg"].includes(file.type) || file.size > 2 * 1024 * 1024) {
+                    toast.error("Choose a PNG or JPEG up to 2 MB");
+                    return;
+                  }
+                  const reader = new FileReader();
+                  setReadingLogo(true);
+                  reader.onload = () => setFirmForm((f) => ({...f, invoiceLogo: String(reader.result)}));
+                  reader.onerror = () => toast.error("Could not read logo");
+                  reader.onloadend = () => setReadingLogo(false);
+                  reader.readAsDataURL(file);
+                }} />
+              {firmForm.invoiceLogo && <div className="flex items-center gap-4">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img alt="Invoice logo preview" src={firmForm.invoiceLogo} style={{maxWidth:150,maxHeight:72}} />
+                {isAdmin && <button type="button" className="lf-btn lf-btn-outline" disabled={savingFirm} onClick={() => setFirmForm(f => ({...f, invoiceLogo:""}))}>Remove logo</button>}
+              </div>}
+              <label className="lf-label" htmlFor="payment-instructions">Payment instructions</label>
+              <textarea id="payment-instructions" className="lf-input" rows={4} maxLength={1000} disabled={!isAdmin || savingFirm}
+                placeholder="If blank, clients will be asked to contact the firm and reference their invoice number."
+                value={firmForm.paymentInstructions} onChange={(e) => setFirmForm(f => ({...f, paymentInstructions:e.target.value}))}/>
+              <p className="text-sm">Use public payment directions only. Leave out passwords and private account details.</p>
+            </section>
             {isAdmin && (
               <div className="flex justify-end pt-2">
-                <button className="lf-btn lf-btn-gold" type="button" onClick={saveFirm} disabled={savingFirm || !firmForm.name.trim()}>
+                <button className="lf-btn lf-btn-gold" type="button" onClick={saveFirm} disabled={savingFirm || readingLogo || !firmForm.name.trim()}>
                   <Check style={{ width: 16, height: 16 }} />
                   {savingFirm ? "Saving…" : "Save Changes"}
                 </button>
