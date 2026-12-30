@@ -32,7 +32,7 @@ export async function invoicePdf({
       color: header ? "white" : navy,
       fillColor: header ? navy : undefined,
       fontSize: header ? 9 : 10,
-      margin: [4, 6, 4, 6],
+      margin: [4, 4, 4, 4],
     }));
   const definition: TDocumentDefinitions = {
     pageSize: "LETTER",
@@ -115,6 +115,12 @@ export async function invoicePdf({
       {
         table: {
           headerRows: 1,
+          // Allow unusually long descriptions to flow across pages. Forcing
+          // an oversized row to stay together can cause pdfmake to drop it.
+          dontBreakRows: lines.every(
+            ([description]) =>
+              description.length <= 400 && description.split(/[\r\n]/).length <= 8,
+          ),
           widths: ["*", 62, 94, 100],
           body: [cells(headings, true), ...lines.map((row) => cells(row))],
         },

@@ -503,7 +503,9 @@ test("Firm workflows from intake to payment and invoice email", async ({
         another.invoiceNumber,
         "Invoice-multipage",
       );
-      expect(multi.total).toBeGreaterThan(1);
+      expect(multi.total).toBe(3);
+      expect(multi.text.match(/Résumé review /g)).toHaveLength(42);
+      expect(multi.text.match(/supporting material/g)).toHaveLength(42);
       expect(multi.text).toContain("Résumé review 42");
       expect(multi.text).toContain("$8,400.00");
       expect(multi.text).not.toContain(inv.invoiceNumber);
