@@ -86,20 +86,17 @@ export default function AiEmployeePage() {
       {/* Pipeline flow */}
       <div className="lf-card" style={{ padding: "1.15rem 1.25rem", marginBottom: "1.25rem" }}>
         <div style={{ fontSize: "0.72rem", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-muted)", fontWeight: 600, marginBottom: "0.75rem" }}>Pipeline</div>
-        <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 4 }}>
+        <ol className="pipeline-steps">
           {FLOW.map((f, i) => {
             const st = STATUS_STYLE[f.status];
             return (
-              <div key={f.label} style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-                <div style={{ padding: "0.5rem 0.7rem", borderRadius: 9, background: st.bg, border: `1px solid ${st.c}22`, minWidth: 92 }}>
-                  <div style={{ fontSize: "0.78rem", fontWeight: 600, color: "var(--navy)", whiteSpace: "nowrap" }}>{f.label}</div>
-                  <div style={{ fontSize: "0.62rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: st.c }}>{st.label}</div>
-                </div>
-                {i < FLOW.length - 1 && <ArrowRight style={{ width: 13, height: 13, color: "var(--text-muted)", flexShrink: 0 }} />}
-              </div>
+              <li key={f.label} style={{ background: st.bg }}>
+                <span aria-hidden="true">{i + 1}</span>
+                <div>{f.label}<small style={{ color: st.c }}>{st.label}</small></div>
+              </li>
             );
           })}
-        </div>
+        </ol>
       </div>
 
       {/* Live queues */}

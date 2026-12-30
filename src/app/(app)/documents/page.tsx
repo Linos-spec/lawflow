@@ -138,6 +138,9 @@ export default function DocumentsPage() {
           {/* Smart folders */}
           <aside style={{ borderRight: "1px solid var(--border-default)", background: "var(--bg-base)", padding: "1.1rem 0.75rem" }}>
             <p style={{ fontSize: "0.7rem", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-secondary)", fontWeight: 700, marginBottom: "0.6rem", paddingLeft: "0.5rem" }}>Smart folders</p>
+            <select className="lf-input folder-picker" aria-label="Smart folder" value={folder} onChange={e=>setFolder(e.target.value)}>
+              {SMART_FOLDERS.map(f => <option key={f.key} value={f.key}>{f.label}{counts[f.key] ? ` (${counts[f.key]})` : ""}</option>)}
+            </select>
             <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
               {SMART_FOLDERS.map((f) => {
                 const Icon = FOLDER_ICONS[f.key] || FileText;

@@ -339,6 +339,14 @@ test("Firm overview, deadline filters, global lookup and case preview", async ({
           await section.selectOption("profile");
           await expect(section).toHaveValue("profile");
         }
+        if (width === 320 && path === "/documents") {
+          const picker = page.getByLabel("Smart folder", { exact: true });
+          await picker.selectOption("all");
+          await expect(picker).toHaveValue("all");
+        }
+        if (width === 320 && path === "/ai-employee") {
+          await expect(page.locator(".pipeline-steps li")).toHaveCount(9);
+        }
         if (width === 320 && path === "/settings") {
           await page.getByLabel("Settings section").selectOption("audit");
           await expect(page.getByLabel("Search audit log")).toBeVisible();
