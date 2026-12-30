@@ -10,6 +10,13 @@ export async function GET(request: NextRequest) {
   if (!ctx || !ctx.firmId) return unauthorizedResponse();
 
   const searchParams = request.nextUrl.searchParams;
+  if(searchParams.get("alerts")==="count"){
+    const count=await prisma.deadline.count({where:{
+      firmId:ctx.firmId,
+      OR:[{status:"OVERDUE"},{status:"PENDING",dueDate:{lte:new Date(Date.now()+14*86400000)}}]
+    }});
+    return successResponse({count});
+  }
   const page = parseInt(searchParams.get("page") || "1");
   const limit = parseInt(searchParams.get("limit") || "50");
   const status = searchParams.get("status") || "";

@@ -1,0 +1,93 @@
+import { prisma } from "@/lib/prisma";
+import { getOrgFirmIds, unauthorizedResponse } from "@/lib/auth-guard";
+import { successResponse } from "@/lib/api/response";
+
+export async function GET() {
+  const ctx = await getOrgFirmIds();
+  if (!ctx?.firmId) return unauthorizedResponse();
+  const firmId = ctx.firmId;
+  const [
+    statuses,
+    recent,
+    late,
+    upcoming,
+    counts,
+    unpaid,
+    overdueInvoices,
+    signatures,
+  ] = await prisma.$transaction([
+    prisma.case.groupBy({
+      by: ["status"],
+      where: { firmId },
+      _count: true,
+      orderBy: { status: "asc" },
+    }),
+    prisma.case.findMany({
+      where: { firmId },
+      orderBy: { updatedAt: "desc" },
+      take: 5,
+      select: {
+        id: true,
+        title: true,
+        caseNumber: true,
+        status: true,
+        client: { select: { name: true } },
+      },
+    }),
+    prisma.deadline.findMany({
+      where: { firmId, status: "OVERDUE" },
+      orderBy: { dueDate: "asc" },
+      take: 5,
+      select: {
+        id: true,
+        dueDate: true,
+        title: true,
+        priority: true,
+        status: true,
+        case: { select: { id: true, title: true, caseNumber: true } },
+      },
+    }),
+    prisma.deadline.findMany({
+      where: { firmId, status: "PENDING" },
+      orderBy: { dueDate: "asc" },
+      take: 5,
+      select: {
+        id: true,
+        dueDate: true,
+        title: true,
+        priority: true,
+        status: true,
+        case: { select: { id: true, title: true, caseNumber: true } },
+      },
+    }),
+    prisma.deadline.groupBy({
+      by: ["status"],
+      where: { firmId },
+      _count: true,
+      orderBy: { status: "asc" },
+    }),
+    prisma.billingRecord.aggregate({
+      where: {
+        firmId,
+        paymentStatus: { in: ["PARTIAL", "OVERDUE", "OUTSTANDING", "UNPAID"] },
+      },
+      _sum: { totalAmount: true, paidAmount: true },
+      _count: true,
+    }),
+    prisma.billingRecord.count({ where: { firmId, paymentStatus: "OVERDUE" } }),
+    prisma.document.count({ where: { firmId, signatureStatus: "PENDING" } }),
+  ]);
+  return successResponse({
+    statuses,
+    recent,
+    deadlines: [...late, ...upcoming],
+    signatures,
+    overdueInvoices,
+    pending: counts.find((c) => c.status === "PENDING")?._count ?? 0,
+    overdue: counts.find((c) => c.status === "OVERDUE")?._count ?? 0,
+    unpaid: unpaid._count,
+    outstanding:
+      unpaid._sum.totalAmount?.minus(unpaid._sum.paidAmount ?? 0).toNumber() ??
+      0,
+  });
+}

@@ -54,7 +54,7 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
         background: "var(--bg-card)",
         borderLeft: "1px solid var(--border-light)",
         boxShadow: "var(--shadow-xl)",
-        zIndex: 51,
+        zIndex: 65,
       }}
     >
       {/* Header */}
@@ -70,6 +70,7 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
           <span className="font-semibold text-sm">AI Assistant</span>
         </div>
         <button
+          aria-label="Close AI assistant"
           onClick={onClose}
           className="p-1 rounded-md transition-colors"
           style={{ color: "rgba(255,255,255,0.7)" }}

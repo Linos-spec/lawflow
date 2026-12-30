@@ -15,11 +15,11 @@ import {
   FileSignature,
   FolderOpen,
   ArrowRight,
-  AlertCircle,
-  CheckCircle2,
+  ChevronRight,
+  Folder,
   Loader2,
 } from "lucide-react";
-import { toast } from "sonner";
+
 import { formatCurrency } from "@/lib/utils";
 
 interface ActivityRecord {
@@ -36,9 +36,16 @@ function activityVerb(action: string): string {
   // "case.create" → "created", "deadline.delete" → "deleted", fallback: humanize
   const v = action.split(".")[1] || action;
   const map: Record<string, string> = {
-    create: "created", update: "updated", delete: "deleted", remove: "removed",
-    convert: "converted", login: "signed in", login_failed: "failed sign-in",
-    role_change: "changed role", profile_update: "updated profile", password_reset: "reset password",
+    create: "created",
+    update: "updated",
+    delete: "deleted",
+    remove: "removed",
+    convert: "converted",
+    login: "signed in",
+    login_failed: "failed sign-in",
+    role_change: "changed role",
+    profile_update: "updated profile",
+    password_reset: "reset password",
   };
   return map[v] || v.replace(/_/g, " ");
 }
@@ -49,7 +56,10 @@ function timeAgo(iso: string): string {
   if (s < 3600) return `${Math.floor(s / 60)}m ago`;
   if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
   if (s < 604800) return `${Math.floor(s / 86400)}d ago`;
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return new Date(iso).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
 }
 
 interface CaseRecord {
@@ -57,7 +67,7 @@ interface CaseRecord {
   status: string;
   title: string;
   caseNumber: string;
-  client: { id: string; name: string };
+  client: { name: string };
 }
 
 interface DeadlineRecord {
@@ -69,16 +79,6 @@ interface DeadlineRecord {
   case: { id: string; title: string; caseNumber: string };
 }
 
-interface BillingRecord {
-  id: string;
-  invoiceNumber: string;
-  totalAmount: number;
-  paidAmount: number;
-  paymentStatus: string;
-}
-
-// Quick actions — neutral navigational shortcuts (New Case lives in the header,
-// so it isn't duplicated here). One neutral icon color per the color system.
 const quickActions = [
   { label: "Add Client", icon: UserPlus, href: "/clients/new" },
   { label: "Upload Document", icon: FolderOpen, href: "/documents" },
@@ -86,39 +86,12 @@ const quickActions = [
   { label: "New Invoice", icon: FileText, href: "/billing/new" },
 ];
 
-const urgencyStyles: Record<string, { bg: string; text: string; label: string }> = {
-  HIGH: { bg: "var(--danger-bg)", text: "var(--danger)", label: "High" },
-  URGENT: { bg: "var(--danger-bg)", text: "var(--danger)", label: "Urgent" },
-  MEDIUM: { bg: "var(--warning-bg)", text: "var(--warning)", label: "Medium" },
-  LOW: { bg: "var(--success-bg)", text: "var(--success)", label: "Low" },
-};
-
-const STATUS_COLORS: Record<string, string> = {
-  OPEN: "var(--info)",
-  ACTIVE: "var(--navy)",
-  ON_HOLD: "var(--text-muted)",
-  PENDING: "var(--gold)",
-  CLOSED: "var(--text-secondary)",
-  ARCHIVED: "#64748b",
-};
-
 function formatStatusLabel(status: string): string {
+  if (status === "OPEN") return "Intake";
   return status
     .replace(/_/g, " ")
     .toLowerCase()
     .replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
-function getRelativeDate(dateStr: string): string {
-  const now = new Date();
-  const target = new Date(dateStr);
-  const diffMs = target.getTime() - now.getTime();
-  const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
-
-  if (diffDays < 0) return `${Math.abs(diffDays)} day${Math.abs(diffDays) !== 1 ? "s" : ""} overdue`;
-  if (diffDays === 0) return "Today";
-  if (diffDays === 1) return "Tomorrow";
-  return `In ${diffDays} days`;
 }
 
 export default function DashboardPage() {
@@ -128,14 +101,6 @@ export default function DashboardPage() {
   // Hydration-safe greeting and date
   const [greeting, setGreeting] = useState("Welcome");
   const [dateStr, setDateStr] = useState("");
-
-  // Data state
-  const [cases, setCases] = useState<CaseRecord[]>([]);
-  const [deadlines, setDeadlines] = useState<DeadlineRecord[]>([]);
-  const [billingRecords, setBillingRecords] = useState<BillingRecord[]>([]);
-  const [pendingSigCount, setPendingSigCount] = useState(0);
-  const [activity, setActivity] = useState<ActivityRecord[]>([]);
-  const [loading, setLoading] = useState(true);
 
   // Hydration-safe: set greeting and date only on client
   useEffect(() => {
@@ -150,534 +115,337 @@ export default function DashboardPage() {
         year: "numeric",
         month: "long",
         day: "numeric",
-      })
+      }),
     );
   }, []);
 
-  // Fetch real data from APIs
+  const [overview, setOverview] = useState<Overview>();
+  const [activity, setActivity] = useState<ActivityRecord[]>([]);
+  const [failed, setFailed] = useState(false);
+  const [filter, setFilter] = useState("All");
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    async function fetchDashboardData() {
-      try {
-        const [casesRes, deadlinesRes, billingRes, sigRes, activityRes] = await Promise.all([
-          fetch("/api/v1/cases?limit=100"),
-          fetch("/api/v1/deadlines?limit=100"),
-          fetch("/api/v1/billing?limit=100"),
-          fetch("/api/v1/documents?signature=PENDING"),
-          fetch("/api/v1/audit-logs?limit=6"),
-        ]);
+    const controller = new AbortController();
+    const signal = controller.signal;
+    fetch("/api/v1/overview", { signal })
+      .then((r) => r.json())
+      .then((j) => {
+        if (!j.success) throw Error();
+        setOverview(j.data);
+      })
+      .catch(() => {
+        if (!signal.aborted) setFailed(true);
+      });
+    fetch("/api/v1/audit-logs?limit=5", { signal })
+      .then((r) => r.json())
+      .then((j) => {
+        if (j.success) setActivity(j.data.logs);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [attempt]);
 
-        const [casesJson, deadlinesJson, billingJson, sigJson, activityJson] = await Promise.all([
-          casesRes.json(),
-          deadlinesRes.json(),
-          billingRes.json(),
-          sigRes.json(),
-          activityRes.json(),
-        ]);
-
-        if (casesJson.success) setCases(casesJson.data);
-        if (deadlinesJson.success) setDeadlines(deadlinesJson.data);
-        if (billingJson.success) setBillingRecords(billingJson.data);
-        if (sigJson.success) setPendingSigCount(Array.isArray(sigJson.data) ? sigJson.data.length : 0);
-        if (activityJson.success) setActivity(activityJson.data.logs || []);
-      } catch {
-        toast.error("Failed to load dashboard data");
-      } finally {
-        setLoading(false);
-      }
-    }
-    fetchDashboardData();
-  }, []);
-
-  // Compute stats from real data
-  const activeCases = cases.filter(
-    (c) => c.status === "ACTIVE" || c.status === "OPEN"
-  ).length;
-
-  const pendingDeadlines = deadlines.filter(
-    (d) => d.status === "PENDING"
-  ).length;
-
-  const overdueDeadlines = deadlines.filter(
-    (d) => d.status === "OVERDUE"
-  ).length;
-
-  const unpaidInvoices = billingRecords.filter((b) =>
-    ["UNPAID", "OUTSTANDING", "OVERDUE"].includes(b.paymentStatus)
+  if (failed)
+    return (
+      <div className="lf-card" role="alert">
+        Unable to load the practice overview.{" "}
+        <button
+          className="lf-btn lf-btn-outline"
+          onClick={() => {
+            setFailed(false);
+            setAttempt(attempt + 1);
+          }}
+        >
+          Retry
+        </button>
+      </div>
+    );
+  if (!overview)
+    return (
+      <div role="status" className="flex justify-center gap-2 py-20">
+        <Loader2 className="animate-spin" /> Loading dashboard…
+      </div>
+    );
+  const {
+    statuses,
+    pending,
+    overdue,
+    unpaid,
+    outstanding,
+    signatures,
+    overdueInvoices,
+    recent,
+  } = overview;
+  const total = statuses.reduce((n, s) => n + s._count, 0);
+  const active = statuses.reduce(
+    (n, s) => n + (s.status === "ACTIVE" ? s._count : 0),
+    0,
   );
-  const unpaidCount = unpaidInvoices.length;
-  const outstandingRevenue = unpaidInvoices.reduce((sum, b) => sum + Number(b.totalAmount), 0);
-
-  // Upcoming deadlines: PENDING sorted by dueDate asc, first 4
-  const upcomingDeadlines = deadlines
-    .filter((d) => d.status === "PENDING")
-    .sort(
-      (a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime()
-    )
-    .slice(0, 4);
-
-  // Case status breakdown
-  const statusCounts: Record<string, number> = {};
-  cases.forEach((c) => {
-    statusCounts[c.status] = (statusCounts[c.status] || 0) + 1;
-  });
-  const totalCases = cases.length;
-
-  // Needs-attention items — real signals, each links to the records behind it.
-  const weekAhead = Date.now() + 7 * 86_400_000;
-  const dueThisWeek = deadlines.filter(
-    (d) => d.status === "PENDING" && new Date(d.dueDate).getTime() <= weekAhead
-  ).length;
-  const overdueInvoiceCount = billingRecords.filter((b) => b.paymentStatus === "OVERDUE").length;
-
-  const attentionItems = [
-    { key: "overdue-deadlines", count: overdueDeadlines, label: overdueDeadlines === 1 ? "Overdue deadline" : "Overdue deadlines", href: "/deadlines", icon: AlertTriangle, tone: "danger" as const },
-    { key: "due-week", count: dueThisWeek, label: "Due this week", href: "/deadlines", icon: CalendarClock, tone: "warning" as const },
-    { key: "awaiting-sig", count: pendingSigCount, label: "Awaiting signature", href: "/documents", icon: FileSignature, tone: "warning" as const },
-    { key: "overdue-invoices", count: overdueInvoiceCount, label: overdueInvoiceCount === 1 ? "Overdue invoice" : "Overdue invoices", href: "/billing", icon: DollarSign, tone: "danger" as const },
-  ].filter((a) => a.count > 0);
-
-  const toneStyle = (tone: "danger" | "warning") =>
-    tone === "danger"
-      ? { bg: "var(--danger-bg)", color: "var(--danger)" }
-      : { bg: "var(--warning-bg)", color: "var(--warning)" };
-  const caseBreakdown = Object.entries(statusCounts).map(
-    ([status, count]) => ({
-      label: formatStatusLabel(status),
-      count,
-      total: totalCases,
-      color: STATUS_COLORS[status] || "var(--text-muted)",
-    })
-  );
-
-  // Stat cards with real data
-  const statCards = [
+  const metrics = [
     {
-      label: "Active Cases",
-      value: loading ? "--" : String(activeCases),
-      sub: loading ? "" : `${totalCases} total ${totalCases === 1 ? "matter" : "matters"}`,
+      label: "Active cases",
+      value: active,
+      sub: total + (total === 1 ? " total case" : " total cases"),
       icon: Briefcase,
-      accent: "navy" as const,
       href: "/cases",
+      color: "blue",
     },
     {
-      label: "Pending Deadlines",
-      value: loading ? "--" : String(pendingDeadlines),
-      sub: loading ? "" : overdueDeadlines > 0 ? `${overdueDeadlines} overdue` : "none overdue",
+      label: "Pending deadlines",
+      value: pending,
+      sub: "View deadlines",
       icon: CalendarClock,
-      accent: "gold" as const,
       href: "/deadlines",
+      color: "amber",
     },
     {
-      label: "Overdue Deadlines",
-      value: loading ? "--" : String(overdueDeadlines),
-      sub: loading ? "" : overdueDeadlines > 0 ? "needs attention" : "all clear",
+      label: "Overdue deadlines",
+      value: overdue,
+      sub: overdue ? "Needs attention" : "None overdue",
       icon: AlertTriangle,
-      accent: "red" as const,
       href: "/deadlines",
+      color: "rose",
     },
     {
-      label: "Outstanding Revenue",
-      value: loading ? "--" : formatCurrency(outstandingRevenue),
-      sub: loading ? "" : `${unpaidCount} unpaid ${unpaidCount === 1 ? "invoice" : "invoices"}`,
+      label: "Outstanding balance",
+      value: formatCurrency(outstanding),
+      sub: unpaid + (unpaid === 1 ? " open invoice" : " open invoices"),
       icon: DollarSign,
-      accent: "green" as const,
       href: "/billing",
+      color: "teal",
     },
   ];
-
+  let angle = 0;
+  const stops = statuses.map((s) => {
+    const start = angle;
+    angle += (360 * s._count) / total;
+    return colors[s.status] + " " + start + "deg " + angle + "deg";
+  });
+  const schedule = overview.deadlines
+    .filter((d) => filter === "All" || d.status === filter)
+    .slice(0, 5);
   return (
-    <div className="space-y-6">
-      {/* Page header */}
-      <div className="lf-page-header -mx-6 -mt-6 mb-6 px-6">
-        <div className="flex items-end justify-between">
-          <div>
-            <h1
-              className="text-2xl font-bold"
-              style={{
-                fontFamily: "var(--font-heading)",
-                color: "var(--navy)",
-              }}
-            >
-              {greeting}, {firstName}
-            </h1>
-            <p
-              className="mt-0.5 text-sm"
-              style={{ color: "var(--text-secondary)" }}
-            >
-              {dateStr}
-            </p>
-          </div>
-          <Link href="/cases/new" className="lf-btn lf-btn-gold">
-            <Plus style={{ width: 16, height: 16 }} />
-            New Case
-          </Link>
+    <div className="overview">
+      <header className="welcome">
+        <div>
+          <h1>
+            {greeting}, {firstName}
+          </h1>
+          <p>{dateStr}</p>
         </div>
-      </div>
-
-      {/* Needs attention — urgent, action-oriented, real data */}
-      {!loading && (
-        attentionItems.length > 0 ? (
-          <div>
-            <h2 className="text-lg font-bold mb-3" style={{ fontFamily: "var(--font-heading)", color: "var(--navy)" }}>
-              Needs attention
-            </h2>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {attentionItems.map((a) => {
-                const t = toneStyle(a.tone);
-                const Icon = a.icon;
-                return (
-                  <Link key={a.key} href={a.href} className="lf-card lf-card-interactive flex items-center gap-3 py-4">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-xl flex-shrink-0" style={{ background: t.bg }}>
-                      <Icon style={{ width: 22, height: 22, color: t.color }} />
-                    </div>
-                    <div>
-                      <div className="text-2xl font-bold" style={{ fontFamily: "var(--font-heading)", color: t.color, lineHeight: 1 }}>{a.count}</div>
-                      <div className="text-xs font-medium mt-1" style={{ color: "var(--text-secondary)" }}>{a.label}</div>
-                    </div>
-                  </Link>
-                );
-              })}
+        <Link className="lf-btn lf-btn-primary" href="/cases/new">
+          <Plus size={17} />
+          New case
+        </Link>
+      </header>
+      <div className="metrics">
+        {metrics.map((m) => (
+          <Link
+            key={m.label}
+            href={m.href}
+            className={"panel metric " + m.color}
+          >
+            <div>
+              <span>{m.label}</span>
+              <i>
+                <m.icon size={19} />
+              </i>
             </div>
-          </div>
-        ) : (
-          <div className="lf-card flex items-center gap-3" style={{ borderLeft: "4px solid var(--success)" }}>
-            <CheckCircle2 style={{ width: 22, height: 22, color: "var(--success)", flexShrink: 0 }} />
-            <span className="text-sm font-medium" style={{ color: "var(--navy)" }}>You&apos;re all caught up — nothing needs attention right now.</span>
-          </div>
-        )
-      )}
-
-      {/* Practice at a glance */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 stagger-children">
-        {statCards.map((card) => {
-          const Icon = card.icon;
-          return (
-            <Link
-              key={card.label}
-              href={card.href}
-              className={`lf-card lf-card-interactive lf-stat-${card.accent} animate-fade-in-up block`}
-            >
-              <div className="flex items-center justify-between mb-3">
-                <div
-                  className="flex h-9 w-9 items-center justify-center rounded-lg"
-                  style={{
-                    background:
-                      card.accent === "navy"
-                        ? "rgba(15,27,51,0.08)"
-                        : card.accent === "gold"
-                        ? "rgba(196,154,46,0.12)"
-                        : card.accent === "red"
-                        ? "var(--danger-bg)"
-                        : "var(--success-bg)",
-                  }}
-                >
-                  <Icon
-                    style={{
-                      width: 18,
-                      height: 18,
-                      color:
-                        card.accent === "navy"
-                          ? "var(--navy)"
-                          : card.accent === "gold"
-                          ? "var(--gold)"
-                          : card.accent === "red"
-                          ? "var(--danger)"
-                          : "var(--success)",
-                    }}
-                  />
-                </div>
-                {loading && (
-                  <Loader2
-                    style={{
-                      width: 16,
-                      height: 16,
-                      color: "var(--text-muted)",
-                      animation: "spin 1s linear infinite",
-                    }}
-                  />
-                )}
-              </div>
-              <p
-                className="text-sm font-medium"
-                style={{ color: "var(--text-secondary)" }}
-              >
-                {card.label}
-              </p>
-              <p
-                className="mt-1 text-2xl font-bold"
-                style={{
-                  fontFamily: "var(--font-heading)",
-                  color: "var(--navy)",
-                }}
-              >
-                {card.value}
-              </p>
-              {card.sub && (
-                <div className="mt-2 text-xs" style={{ color: "var(--text-secondary)" }}>
-                  {card.sub}
-                </div>
-              )}
-            </Link>
-          );
-        })}
+            <strong>{m.value}</strong>
+            <small>
+              {m.sub}
+              <ChevronRight size={13} />
+            </small>
+          </Link>
+        ))}
       </div>
-
-      {/* Quick Actions */}
-      <div>
-        <h2
-          className="text-lg font-bold mb-3"
-          style={{ fontFamily: "var(--font-heading)", color: "var(--navy)" }}
-        >
-          Quick Actions
-        </h2>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {quickActions.map((action) => {
-            const Icon = action.icon;
+      <div className="overview-grid">
+        <section className="panel">
+          <Heading title="Deadline queue" href="/deadlines" />
+          <div className="queue-tabs">
+            {["All", "OVERDUE", "PENDING"].map((f) => (
+              <button
+                key={f}
+                aria-pressed={f === filter}
+                onClick={() => setFilter(f)}
+              >
+                {formatStatusLabel(f)}
+              </button>
+            ))}
+          </div>
+          {schedule.map((d) => {
+            const day = new Date(d.dueDate);
+            const zone = /T00:00:00([.]000)?Z$/.test(d.dueDate)
+              ? "UTC"
+              : undefined;
             return (
               <Link
-                key={action.label}
-                href={action.href}
-                className="lf-card lf-card-interactive flex flex-col items-center gap-2 py-4 text-center"
+                key={d.id}
+                className="overview-row"
+                href={d.case?.id ? "/cases/" + d.case.id : "/deadlines"}
               >
-                <div
-                  className="flex h-9 w-9 items-center justify-center rounded-xl"
-                  style={{ background: "var(--brand-soft)" }}
+                <time
+                  dateTime={d.dueDate}
+                  className={d.status === "OVERDUE" ? "late" : ""}
                 >
-                  <Icon style={{ width: 18, height: 18, color: "var(--brand)" }} />
+                  {day.toLocaleDateString("en-US", {
+                    month: "short",
+                    timeZone: zone,
+                  })}
+                  <b>
+                    {day.toLocaleDateString("en-US", {
+                      day: "numeric",
+                      timeZone: zone,
+                    })}
+                  </b>
+                </time>
+                <div className="grow min-w-0">
+                  <p className="truncate">{d.title}</p>
+                  <small className="block truncate">
+                    {d.case?.title || "Firm deadline"}
+                  </small>
                 </div>
                 <span
-                  className="text-sm font-semibold"
-                  style={{ color: "var(--navy)" }}
+                  className={
+                    "tag " + (d.status === "OVERDUE" ? "late" : d.priority)
+                  }
                 >
-                  {action.label}
+                  {d.status === "OVERDUE"
+                    ? "Overdue"
+                    : formatStatusLabel(d.priority) + " priority"}
                 </span>
+                <ChevronRight size={16} />
               </Link>
             );
           })}
-        </div>
-      </div>
-
-      {/* Two-column: Deadlines + Activity */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Upcoming Deadlines */}
-        <div className="lf-card">
-          <div className="flex items-center justify-between mb-4">
-            <h2
-              className="text-lg font-bold"
-              style={{
-                fontFamily: "var(--font-heading)",
-                color: "var(--navy)",
-              }}
-            >
-              Upcoming Deadlines
-            </h2>
-            {upcomingDeadlines.length > 0 && (
-              <Link
-                href="/deadlines"
-                className="flex items-center gap-1 text-xs font-semibold"
-                style={{ color: "var(--gold)" }}
-              >
-                View All
-                <ArrowRight style={{ width: 14, height: 14 }} />
-              </Link>
-            )}
-          </div>
-          {loading ? (
-            <div className="flex items-center justify-center py-8">
-              <Loader2
-                style={{
-                  width: 24,
-                  height: 24,
-                  color: "var(--text-muted)",
-                  animation: "spin 1s linear infinite",
-                }}
-              />
-            </div>
-          ) : upcomingDeadlines.length === 0 ? (
-            <div className="flex flex-col items-center text-center py-8">
-              <CalendarClock style={{ width: 28, height: 28, color: "var(--text-muted)", marginBottom: 10 }} />
-              <p className="text-sm" style={{ color: "var(--text-secondary)" }}>No upcoming deadlines.</p>
-              <p className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>Track filing and court dates so nothing slips through.</p>
-              <Link href="/deadlines/new" className="lf-btn lf-btn-gold mt-4" style={{ padding: "0.5rem 1rem" }}>
-                <Plus style={{ width: 15, height: 15 }} /> Set a deadline
-              </Link>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {upcomingDeadlines.map((d) => {
-                const urg =
-                  urgencyStyles[d.priority] || urgencyStyles.MEDIUM;
-                return (
-                  <Link
-                    key={d.id}
-                    href={d.case?.id ? `/cases/${d.case.id}` : "/deadlines"}
-                    className="flex items-center gap-3 rounded-lg p-3 transition-colors hover:brightness-95 cursor-pointer"
-                    style={{ background: "var(--bg-base)" }}
-                  >
-                    <div
-                      className="flex h-8 w-8 items-center justify-center rounded-full flex-shrink-0"
-                      style={{ background: urg.bg }}
-                    >
-                      {d.priority === "HIGH" || d.priority === "URGENT" ? (
-                        <AlertCircle
-                          style={{
-                            width: 16,
-                            height: 16,
-                            color: urg.text,
-                          }}
-                        />
-                      ) : d.priority === "MEDIUM" ? (
-                        <Clock
-                          style={{
-                            width: 16,
-                            height: 16,
-                            color: urg.text,
-                          }}
-                        />
-                      ) : (
-                        <CalendarClock
-                          style={{
-                            width: 16,
-                            height: 16,
-                            color: urg.text,
-                          }}
-                        />
-                      )}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p
-                        className="text-sm font-semibold truncate"
-                        style={{ color: "var(--navy)" }}
-                      >
-                        {d.title}
-                      </p>
-                      <p
-                        className="text-xs"
-                        style={{ color: "var(--text-secondary)" }}
-                      >
-                        {d.case?.title || "Unlinked"}
-                      </p>
-                    </div>
-                    <div className="text-right flex-shrink-0">
-                      <p
-                        className="text-xs font-semibold"
-                        style={{ color: urg.text }}
-                      >
-                        {getRelativeDate(d.dueDate)}
-                      </p>
-                      <span
-                        className="lf-badge mt-0.5"
-                        style={{
-                          background: urg.bg,
-                          color: urg.text,
-                          fontSize: "10px",
-                        }}
-                      >
-                        {urg.label}
-                      </span>
-                    </div>
-                  </Link>
-                );
-              })}
+          {!schedule.length && (
+            <div className="blank">
+              <CalendarClock />
+              No {filter === "All" ? "open" : filter.toLowerCase()} deadlines
+              <Link href="/deadlines/new">Set a deadline</Link>
             </div>
           )}
-        </div>
-
-        {/* Recent Activity */}
-        <div className="lf-card">
-          <div className="flex items-center justify-between mb-4">
-            <h2
-              className="text-lg font-bold"
-              style={{
-                fontFamily: "var(--font-heading)",
-                color: "var(--navy)",
-              }}
-            >
-              Recent Activity
-            </h2>
-            {activity.length > 0 && (
-              <Link href="/settings?tab=audit" style={{ fontSize: "0.8rem", color: "var(--gold)", fontWeight: 600, textDecoration: "none" }}>View all</Link>
-            )}
-          </div>
-          {activity.length === 0 ? (
-            <div className="py-8 text-center text-sm" style={{ color: "var(--text-muted)" }}>
-              No recent activity yet. Actions across your matters will show up here.
+        </section>
+        <section className="panel">
+          <Heading title="Case overview" href="/cases" />
+          <div
+            className="case-ring"
+            style={{
+              background: total
+                ? "conic-gradient(" + stops.join(",") + ")"
+                : "#e6edf5",
+            }}
+          >
+            <div>
+              <strong>{total}</strong>
+              <small>Total cases</small>
             </div>
-          ) : (
-            <div style={{ display: "flex", flexDirection: "column" }}>
-              {activity.map((a) => (
-                <div key={a.id} style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, padding: "0.5rem 0", borderBottom: "1px solid var(--border-default)" }}>
-                  <span style={{ fontSize: "0.85rem", color: "var(--text-secondary)", lineHeight: 1.4 }}>
-                    <b style={{ color: "var(--navy)" }}>{a.actorName || "Someone"}</b> {activityVerb(a.action)}{" "}
-                    {a.entityLabel ? <b style={{ color: "var(--navy)" }}>{a.entityLabel}</b> : <span style={{ color: "var(--text-muted)" }}>{a.entity.toLowerCase()}</span>}
-                    {a.details ? <span style={{ color: "var(--text-muted)" }}> · {a.details}</span> : null}
-                  </span>
-                  <span style={{ fontSize: "0.72rem", color: "var(--text-muted)", whiteSpace: "nowrap" }}>{timeAgo(a.createdAt)}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Case Status Breakdown */}
-      <div className="lf-card">
-        <h2
-          className="text-lg font-bold mb-4"
-          style={{ fontFamily: "var(--font-heading)", color: "var(--navy)" }}
-        >
-          Case Status Breakdown
-        </h2>
-        {loading ? (
-          <div className="flex items-center justify-center py-8">
-            <Loader2
-              style={{
-                width: 24,
-                height: 24,
-                color: "var(--text-muted)",
-                animation: "spin 1s linear infinite",
-              }}
-            />
           </div>
-        ) : caseBreakdown.length === 0 ? (
-          <p className="text-sm" style={{ color: "var(--text-muted)" }}>
-            No cases yet. Create your first case to see the breakdown.
-          </p>
-        ) : (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {caseBreakdown.map((item) => (
-              <div key={item.label} className="space-y-2">
-                <div className="flex items-center justify-between text-sm">
-                  <span
-                    className="font-medium"
-                    style={{ color: "var(--text-primary)" }}
-                  >
-                    {item.label}
-                  </span>
-                  <span
-                    className="font-bold"
-                    style={{ color: "var(--navy)" }}
-                  >
-                    {item.count}
-                  </span>
-                </div>
-                <div className="lf-progress">
-                  <div
-                    className="lf-progress-fill"
-                    style={{
-                      width:
-                        item.total > 0
-                          ? `${(item.count / item.total) * 100}%`
-                          : "0%",
-                      background: item.color,
-                    }}
-                  />
-                </div>
+          <div className="legend">
+            {statuses.map((s) => (
+              <div key={s.status}>
+                <i style={{ background: colors[s.status] }} />
+                {formatStatusLabel(s.status)}
+                <b>{s._count}</b>
               </div>
             ))}
+            {!total && <Link href="/cases/new">Create your first case</Link>}
           </div>
-        )}
+        </section>
+        <section className="panel">
+          <Heading title="Recent cases" href="/cases" />
+          {recent.map((c) => (
+            <Link key={c.id} className="overview-row" href={"/cases/" + c.id}>
+              <Folder size={18} />
+              <div className="grow min-w-0">
+                <p className="truncate">{c.title}</p>
+                <small className="block truncate">
+                  {c.caseNumber} · {c.client.name}
+                </small>
+              </div>
+              <span className={"tag " + c.status}>
+                {formatStatusLabel(c.status)}
+              </span>
+              <ChevronRight size={16} />
+            </Link>
+          ))}
+          {!recent.length && (
+            <div className="blank">
+              Recently updated cases will appear here.
+            </div>
+          )}
+        </section>
+        <section className="panel">
+          <Heading title="Quick actions" />
+          {quickActions.map((a) => (
+            <Link className="shortcut" key={a.href} href={a.href}>
+              <a.icon size={17} />
+              {a.label}
+              <ChevronRight size={15} />
+            </Link>
+          ))}
+          {signatures > 0 && (
+            <Link href="/documents" className="shortcut">
+              <FileSignature size={17} />
+              {signatures} awaiting signature
+            </Link>
+          )}
+          {overdueInvoices > 0 && (
+            <Link href="/billing" className="shortcut">
+              <AlertTriangle size={17} />
+              {overdueInvoices} overdue invoices
+            </Link>
+          )}
+        </section>
       </div>
+      {!!activity.length && (
+        <section className="panel">
+          <Heading title="Recent activity" href="/settings?tab=audit" />
+          {activity.map((a) => (
+            <div className="overview-row" key={a.id}>
+              <div className="grow min-w-0">
+                <b>{a.actorName || "Someone"}</b> {activityVerb(a.action)}{" "}
+                {a.entityLabel || a.entity.toLowerCase()}{" "}
+                {a.details && <small> · {a.details}</small>}
+              </div>
+              <small className="shrink-0">{timeAgo(a.createdAt)}</small>
+            </div>
+          ))}
+        </section>
+      )}
     </div>
   );
+}
+
+function Heading({ title, href }: { title: string; href?: string }) {
+  return (
+    <div className="panel-heading">
+      <h2>{title}</h2>
+      {href && (
+        <Link href={href}>
+          View all <ArrowRight size={14} />
+        </Link>
+      )}
+    </div>
+  );
+}
+
+const colors: Record<string, string> = {
+  OPEN: "#55a8ef",
+  ACTIVE: "#155db8",
+  PENDING: "#d2a24a",
+  ON_HOLD: "#786abf",
+  CLOSED: "#29958a",
+  ARCHIVED: "#92a0b4",
+};
+interface Overview {
+  statuses: { status: string; _count: number }[];
+  deadlines: DeadlineRecord[];
+  recent: CaseRecord[];
+  pending: number;
+  overdue: number;
+  unpaid: number;
+  outstanding: number;
+  overdueInvoices: number;
+  signatures: number;
 }

@@ -16,6 +16,9 @@ export async function GET(request: NextRequest) {
   const search = searchParams.get("search") || "";
   const status = searchParams.get("status") || "";
 
+  const sort = searchParams.get("sort");
+  const dir = searchParams.get("dir") === "asc" ? "asc" as const : "desc" as const;
+  const order = sort === "title" ? {title:dir} : sort === "updatedAt" ? {updatedAt:dir} : {createdAt:"desc" as const};
   const where = {
     firmId: ctx.firmId,
     ...(search && {
@@ -31,7 +34,7 @@ export async function GET(request: NextRequest) {
   const [cases, total] = await Promise.all([
     prisma.case.findMany({
       where,
-      orderBy: { createdAt: "desc" },
+      orderBy: [order,{id:"asc"}],
       skip: (page - 1) * limit,
       take: limit,
       include: {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -37,7 +37,7 @@ interface CaseRecord {
   _count: { deadlines: number; billingRecords: number };
 }
 
-const statusFilters = ["All", "OPEN", "ACTIVE", "ON_HOLD", "PENDING", "CLOSED"] as const;
+const statusFilters = ["All", "OPEN", "ACTIVE", "ON_HOLD", "PENDING", "CLOSED","ARCHIVED"] as const;
 
 const statusBadgeStyles: Record<string, { bg: string; text: string }> = {
   OPEN: { bg: "#dbeafe", text: "#1e40af" },
@@ -68,23 +68,31 @@ export default function CasesPage() {
   >([]);
   const searchTracked = useRef(false);
 
-  async function fetchCases() {
-    try {
-      setLoading(true);
-      setLoadError(false);
-      const res = await fetch("/api/v1/cases?limit=50");
-      if (!res.ok) throw new Error("Failed to fetch cases");
-      const json = await res.json();
-      if (json.success) setCases(json.data);
-      else throw new Error(json.error || "Failed to fetch cases");
-    } catch {
-      setLoadError(true);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => { fetchCases(); }, []);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [refresh, setRefresh] = useState(0);
+  const [compact, setCompact] = useState(false);
+  const [preview, setPreview] = useState<CaseRecord|null>(null);
+  const drawer = useRef<HTMLDialogElement>(null);
+  const pageSize = 25;
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams({page:String(page),limit:String(pageSize),search:search.trim(),sort:sortKey,dir:sortDir});
+    if(activeStatus!=="All")params.set("status",activeStatus);
+    setOpenMenuId(null);
+    const timer=setTimeout(async()=>{
+      try {
+        const response=await fetch("/api/v1/cases?"+params,{signal:controller.signal});
+        const json=await response.json();
+        if(!json.success) throw Error();
+        if(!controller.signal.aborted){
+          setCases(json.data);setTotal(json.pagination.total);setLoadError(false);
+        }
+      }catch{if(!controller.signal.aborted)setLoadError(true);}
+      finally{if(!controller.signal.aborted)setLoading(false);}
+    },search?250:0);
+    return ()=>{clearTimeout(timer);controller.abort()};
+  },[page,search,sortKey,sortDir,activeStatus,refresh]);
   useEffect(() => {
     fetch("/api/v1/cases/attention")
       .then((r) => r.json())
@@ -94,46 +102,38 @@ export default function CasesPage() {
 
   // Analytics: first-use empty state seen.
   useEffect(() => {
-    if (!loading && !loadError && cases.length === 0) track("cases_empty_state_viewed");
-  }, [loading, loadError, cases.length]);
+    if (!loading && !loadError && !search && activeStatus==="All" && cases.length === 0) track("cases_empty_state_viewed");
+  }, [loading, loadError, cases.length, search, activeStatus]);
 
-  const filtered = useMemo(() => {
-    const rows = cases.filter((c) => {
-      const q = search.toLowerCase();
-      const matchSearch =
-        !q ||
-        c.title.toLowerCase().includes(q) ||
-        c.client.name.toLowerCase().includes(q) ||
-        c.caseNumber.toLowerCase().includes(q);
-      const matchStatus = activeStatus === "All" || c.status === activeStatus;
-      return matchSearch && matchStatus;
-    });
-    const dir = sortDir === "asc" ? 1 : -1;
-    return [...rows].sort((a, b) => {
-      if (sortKey === "title") return a.title.localeCompare(b.title) * dir;
-      return (+new Date(a.updatedAt) - +new Date(b.updatedAt)) * dir;
-    });
-  }, [cases, search, activeStatus, sortKey, sortDir]);
-
+  const filtered=cases;
   const toggleSort = (key: SortKey) => {
-    if (sortKey === key) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    setPage(1); if (sortKey === key) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
     else { setSortKey(key); setSortDir(key === "title" ? "asc" : "desc"); }
   };
 
   const onSearch = (v: string) => {
-    setSearch(v);
+    setPage(1); setSearch(v);
     if (v && !searchTracked.current) { track("cases_search_used"); searchTracked.current = true; }
     if (!v) searchTracked.current = false;
   };
-  const onFilter = (s: string) => { setActiveStatus(s); track("cases_filter_applied", { status: s }); };
+  const onFilter = (s: string) => { setPage(1); setActiveStatus(s); track("cases_filter_applied", { status: s }); };
 
-  const hasCases = cases.length > 0;
+  const hasCases = total>0 || !!search || activeStatus!=="All";
 
   return (
-    <div className="space-y-6">
+    <div className={compact?"space-y-6 compact-list":"space-y-6"}>
+      <dialog className="case-preview" ref={drawer} aria-label="Case preview" onClose={()=>setPreview(null)}>
+        {preview&&<>
+          <div className="flex items-center justify-between"><b>Case preview</b><button className="lf-btn lf-btn-outline" onClick={()=>drawer.current?.close()}>Close</button></div>
+          <h2 className="mt-8 text-xl font-semibold">{preview.title}</h2>
+          <p>{preview.caseNumber}</p>
+          <dl>{[["Client",preview.client.name],["Status",CASE_STATUS_LABELS[preview.status]],["Responsible attorney",preview.responsibleAttorney?.name || "Unassigned"],["Next deadline",preview.deadlines[0]?preview.deadlines[0].title+" · "+formatDate(preview.deadlines[0].dueDate):"None scheduled"],["Last updated",formatDate(preview.updatedAt)]].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+          <Link href={"/cases/"+preview.id} className="lf-btn lf-btn-primary">Open case</Link>
+        </>}
+      </dialog>
       {/* Page header — persistent "New case" only once cases exist (no competing CTA in the empty state) */}
       <header className="mb-6 pb-4" style={{ borderBottom: "1px solid var(--border-default)" }}>
-        <div className="flex items-end justify-between gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold" style={{ fontFamily: "var(--font-heading)", color: "var(--navy)" }}>Cases</h1>
             <p className="mt-0.5 text-sm" style={{ color: "var(--text-secondary)" }}>Manage and track your legal matters</p>
@@ -169,7 +169,7 @@ export default function CasesPage() {
             <h2 style={{ fontFamily: "var(--font-heading)", fontSize: "1.15rem", fontWeight: 700, color: "var(--navy)" }}>Couldn&apos;t load your cases</h2>
             <p style={{ fontSize: "0.9rem", color: "var(--text-secondary)", margin: "0.4rem auto 0" }}>Something went wrong reaching the server.</p>
             <div className="lf-empty-actions">
-              <button onClick={fetchCases} className="lf-btn lf-btn-gold"><RefreshCw style={{ width: 16, height: 16 }} /> Try again</button>
+              <button onClick={()=>setRefresh(r=>r+1)} className="lf-btn lf-btn-gold"><RefreshCw style={{ width: 16, height: 16 }} /> Try again</button>
             </div>
           </div>
         </div>
@@ -198,15 +198,11 @@ export default function CasesPage() {
         <>
           {/* Cases needing attention */}
           {attention.length > 0 && (
-            <div className="lf-card" style={{ borderLeft: "4px solid var(--gold)" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: "0.75rem" }}>
-                <Sparkles style={{ width: 17, height: 17, color: "var(--gold)" }} aria-hidden />
-                <h2 style={{ fontFamily: "var(--font-heading)", fontSize: "1rem", fontWeight: 700, color: "var(--navy)" }}>Cases needing attention</h2>
-                <span style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>· ranked by concrete signals</span>
-              </div>
+            <details className="lf-card case-attention">
+              <summary><Sparkles size={17}/>Cases needing attention ({attention.length})</summary>
               <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
                 {attention.map((a) => (
-                  <div key={a.id} onClick={() => router.push(`/cases/${a.id}`)} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem", padding: "0.6rem 0.75rem", borderRadius: 8, background: "var(--bg-base)", cursor: "pointer" }}>
+                  <Link key={a.id} href={`/cases/${a.id}`} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem", padding: "0.6rem 0.75rem", borderRadius: 8, background: "var(--bg-base)", cursor: "pointer" }}>
                     <div style={{ minWidth: 0 }}>
                       <p style={{ fontSize: "0.88rem", fontWeight: 600, color: "var(--navy)" }}>{a.title} <span style={{ fontWeight: 400, color: "var(--text-muted)" }}>· {a.client}</span></p>
                       <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem", marginTop: 4 }}>
@@ -220,14 +216,14 @@ export default function CasesPage() {
                       </div>
                     </div>
                     <span style={{ fontSize: "0.75rem", color: "#b45309", fontWeight: 600, flexShrink: 0 }}>Open →</span>
-                  </div>
+                  </Link>
                 ))}
               </div>
-            </div>
+            </details>
           )}
 
           {/* Search + filters */}
-          <div className="space-y-3">
+          <div className="case-tools">
             <div className="lf-search" style={{ maxWidth: 400 }}>
               <Search style={{ width: 16, height: 16, color: "var(--text-muted)", flexShrink: 0 }} aria-hidden />
               <input
@@ -254,7 +250,8 @@ export default function CasesPage() {
 
           {/* Count */}
           <div className="flex items-center gap-4 text-sm px-1" style={{ color: "var(--text-secondary)" }}>
-            <span><strong style={{ color: "var(--navy)" }}>{filtered.length}</strong> {filtered.length === 1 ? "case" : "cases"}</span>
+            <span aria-live="polite">{total>0&&((page-1)*pageSize+1)+"–"+Math.min(page*pageSize,total)+" of "}{total} {total===1?"case":"cases"}</span>
+            <button aria-pressed={compact} className="ml-auto lf-btn lf-btn-outline" onClick={()=>setCompact(!compact)}>Compact</button>
           </div>
 
           {filtered.length === 0 ? (
@@ -298,7 +295,7 @@ export default function CasesPage() {
                     return (
                       <tr key={c.id} onClick={() => router.push(`/cases/${c.id}`)} style={{ cursor: "pointer" }}>
                         <td>
-                          <p className="font-semibold" style={{ color: "var(--navy)" }}>{c.title}</p>
+                          <button className="text-left font-semibold text-[var(--brand)] hover:underline" aria-label={"Preview "+c.title} onClick={e=>{e.stopPropagation();setPreview(c);drawer.current?.showModal()}}>{c.title}</button>
                           <p className="text-xs" style={{ color: "var(--text-muted)" }}>{c.caseNumber}</p>
                         </td>
                         <td>
@@ -349,7 +346,7 @@ export default function CasesPage() {
                                     setOpenMenuId(null);
                                     if (!confirm(`Delete “${c.title}”? This removes the matter and its deadlines, documents, and tasks. This cannot be undone.`)) return;
                                     const res = await fetch(`/api/v1/cases/${c.id}`, { method: "DELETE" });
-                                    if (res.ok) { setCases((prev) => prev.filter((x) => x.id !== c.id)); toast.success("Case deleted"); }
+                                    if (res.ok) { setRefresh(r=>r+1); if(cases.length===1&&page>1)setPage(page-1); setAttention(a=>a.filter(x=>x.id!==c.id)); toast.success("Case deleted"); }
                                     else { const j = await res.json().catch(() => ({})); toast.error(j.error || "Could not delete case"); }
                                   }} className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-sm hover:bg-[var(--bg-base)] transition-colors" style={{ color: "var(--danger)" }}>
                                   <Trash2 style={{ width: 14, height: 14 }} /> Delete
@@ -365,6 +362,7 @@ export default function CasesPage() {
               </table>
             </div>
           )}
+        {total>pageSize&&<div className="flex items-center justify-end gap-3"><button disabled={page===1} className="lf-btn lf-btn-outline" onClick={()=>setPage(page-1)}>Previous</button> Page {page} of {Math.ceil(total/pageSize)} <button disabled={page*pageSize>=total} className="lf-btn lf-btn-outline" onClick={()=>setPage(page+1)}>Next</button></div>}
         </>
       )}
     </div>

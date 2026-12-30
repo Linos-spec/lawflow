@@ -7,7 +7,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useFirm } from "@/components/providers/firm-provider";
 import { track } from "@/lib/analytics";
 import {
-  Scale,
+
   LayoutDashboard,
   Users,
   Briefcase,
@@ -17,7 +17,7 @@ import {
   HelpCircle,
   LogOut,
   ChevronDown,
-  Bell,
+  Landmark,
   Sparkles,
   UserPlus,
   FolderOpen,
@@ -44,9 +44,9 @@ interface NavGroup {
 }
 
 const navGroups: NavGroup[] = [
-  { label: "Overview", items: [{ label: "Dashboard", href: "/dashboard", icon: LayoutDashboard }] },
+  { label: "Workspace", items: [{ label: "Dashboard", href: "/dashboard", icon: LayoutDashboard }, { label: "Deadlines", href: "/deadlines", icon: CalendarClock }] },
   {
-    label: "Case Management",
+    label: "Practice",
     items: [
       { label: "Cases", href: "/cases", icon: Briefcase },
       { label: "Clients", href: "/clients", icon: Users },
@@ -54,7 +54,6 @@ const navGroups: NavGroup[] = [
       { label: "Delivery", href: "/deliveries", icon: Truck },
     ],
   },
-  { label: "Calendar", items: [{ label: "Deadlines", href: "/deadlines", icon: CalendarClock }] },
   { label: "Finance", items: [{ label: "Billing", href: "/billing", icon: DollarSign }] },
   {
     label: "Intake",
@@ -147,15 +146,11 @@ export function AppSidebar() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/v1/deadlines?limit=100")
+    fetch("/api/v1/deadlines?alerts=count")
       .then((r) => r.json())
       .then((j) => {
         if (!active || !j?.success) return;
-        const soon = Date.now() + 14 * 86_400_000;
-        const n = (j.data as { status: string; dueDate: string }[]).filter((d) =>
-          d.status === "OVERDUE" || (d.status === "PENDING" && +new Date(d.dueDate) <= soon)
-        ).length;
-        setDeadlineAlerts(n);
+        setDeadlineAlerts(j.data.count);
       })
       .catch(() => {});
     return () => { active = false; };
@@ -171,7 +166,7 @@ export function AppSidebar() {
     : "U";
 
   const isActive = (href: string) =>
-    pathname === href || (href !== "/dashboard" && pathname.startsWith(href));
+    pathname === href || (href !== "/ai-employee" && pathname.startsWith(href + "/"));
 
   return (
     <>
@@ -189,7 +184,7 @@ export function AppSidebar() {
         </button>
         <div className="flex items-center gap-2">
           <div className="flex h-7 w-7 items-center justify-center rounded-lg" style={{ background: "var(--gold)" }}>
-            <Scale style={{ width: 16, height: 16, color: "#fff" }} />
+            <Landmark style={{ width: 16, height: 16, color: "#fff" }} />
           </div>
           <span className="font-bold" style={{ fontFamily: "var(--font-heading)", color: "var(--navy)" }}>Linoscore Legal</span>
         </div>
@@ -215,10 +210,10 @@ export function AppSidebar() {
         <div className="lf-sidebar-head">
           <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0" aria-label="Linoscore Legal — Dashboard">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg flex-shrink-0" style={{ background: "var(--gold)" }}>
-              <Scale style={{ width: 18, height: 18, color: "#fff" }} />
+              <Landmark style={{ width: 18, height: 18, color: "#fff" }} />
             </div>
             {!compact && (
-              <span className="text-lg font-bold text-white truncate" style={{ fontFamily: "var(--font-heading)" }}>Linoscore Legal</span>
+              <span className="wordmark" style={{ fontFamily: "var(--font-heading)" }}>Linoscore <span>Legal</span></span>
             )}
           </Link>
           {/* Desktop collapse toggle */}
@@ -267,26 +262,12 @@ export function AppSidebar() {
           </div>
         )}
 
-        {/* Deadline banner */}
-        {deadlineAlerts > 0 && !compact && (
-          <div className="mx-3 mt-4 mb-1">
-            <button
-              onClick={() => router.push("/deadlines")}
-              className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-xs font-medium lf-nav-focus"
-              style={{ background: "rgba(245,158,11,0.15)", color: "var(--gold-light)", border: "none", cursor: "pointer" }}
-            >
-              <Bell style={{ width: 14, height: 14, flexShrink: 0 }} />
-              <span>{deadlineAlerts} deadline{deadlineAlerts === 1 ? "" : "s"} approaching</span>
-            </button>
-          </div>
-        )}
-
         {/* Navigation — independently scrollable */}
         <nav className="lf-sidebar-nav" aria-label="Main navigation">
           {groups.map((group) => (
             <div key={group.label} className="mb-4">
               {!compact && (
-                <p className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.35)" }}>
+                <p className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-widest" style={{ color: "rgba(225,237,255,0.68)" }}>
                   {group.label}
                 </p>
               )}
@@ -309,7 +290,7 @@ export function AppSidebar() {
                     {badge ? (
                       <span
                         className={compact ? "lf-nav-dot" : "lf-nav-badge"}
-                        aria-label={compact ? `${badge} alerts` : undefined}
+                        aria-label={`${badge} overdue or due within 14 days`} title="Overdue or due within 14 days"
                       >
                         {compact ? "" : badge}
                       </span>
@@ -377,7 +358,7 @@ export function AppSidebar() {
                 <>
                   <div className="flex-1 text-left min-w-0">
                     <p className="truncate font-medium text-sm text-white">{session?.user?.name || "User"}</p>
-                    <p className="truncate text-[11px]" style={{ color: "rgba(255,255,255,0.45)" }}>{session?.user?.email || ""}</p>
+                    <p className="truncate text-[11px]" style={{ color: "rgba(255,255,255,0.7)" }}>{session?.user?.email || ""}</p>
                   </div>
                   <ChevronDown style={{ width: 16, height: 16, color: "rgba(255,255,255,0.4)", transform: userMenuOpen ? "rotate(180deg)" : "none", transition: "transform 0.2s ease" }} />
                 </>
