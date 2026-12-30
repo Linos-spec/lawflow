@@ -10,7 +10,6 @@ import {
   MoreHorizontal,
   ArrowUpDown,
   Eye,
-  Edit3,
   Trash2,
   Loader2,
   Sparkles,
@@ -249,7 +248,7 @@ export default function CasesPage() {
           </div>
 
           {/* Count */}
-          <div className="flex items-center gap-4 text-sm px-1" style={{ color: "var(--text-secondary)" }}>
+          <div className="flex flex-wrap items-center gap-4 text-sm px-1" style={{ color: "var(--text-secondary)" }}>
             <span aria-live="polite">{total>0&&((page-1)*pageSize+1)+"–"+Math.min(page*pageSize,total)+" of "}{total} {total===1?"case":"cases"}</span>
             <button aria-pressed={compact} className="ml-auto lf-btn lf-btn-outline" onClick={()=>setCompact(!compact)}>Compact</button>
           </div>
@@ -268,7 +267,7 @@ export default function CasesPage() {
             </div>
           ) : (
             <div className="lf-card" style={{ padding: 0, overflowX: "auto" }}>
-              <table className="lf-table">
+              <table className="lf-table stack-table matter-table">
                 <thead>
                   <tr>
                     <th>
@@ -294,23 +293,23 @@ export default function CasesPage() {
                     const next = c.deadlines?.[0];
                     return (
                       <tr key={c.id} onClick={() => router.push(`/cases/${c.id}`)} style={{ cursor: "pointer" }}>
-                        <td>
+                        <td data-label="Matter">
                           <button className="text-left font-semibold text-[var(--brand)] hover:underline" aria-label={"Preview "+c.title} onClick={e=>{e.stopPropagation();setPreview(c);drawer.current?.showModal()}}>{c.title}</button>
                           <p className="text-xs" style={{ color: "var(--text-muted)" }}>{c.caseNumber}</p>
                         </td>
-                        <td>
+                        <td data-label="Client">
                           <div className="flex items-center gap-2.5">
                             <div className="flex h-7 w-7 items-center justify-center rounded-full text-[10px] font-bold text-white flex-shrink-0" style={{ background: "var(--navy)" }}>{getInitials(c.client.name)}</div>
                             <span className="text-sm">{c.client.name}</span>
                           </div>
                         </td>
-                        <td><span className="lf-badge" style={{ background: sc.bg, color: sc.text }}>{CASE_STATUS_LABELS[c.status] || c.status}</span></td>
-                        <td>
+                        <td data-label="Status"><span className="lf-badge" style={{ background: sc.bg, color: sc.text }}>{CASE_STATUS_LABELS[c.status] || c.status}</span></td>
+                        <td data-label="Attorney">
                           <span className="text-sm" style={{ color: c.responsibleAttorney ? "var(--text-secondary)" : "var(--text-muted)" }}>
                             {c.responsibleAttorney?.name || "Unassigned"}
                           </span>
                         </td>
-                        <td>
+                        <td data-label="Next deadline">
                           {next ? (
                             <span className="text-sm" style={{ color: next.status === "OVERDUE" ? "var(--danger)" : "var(--text-secondary)", fontWeight: next.status === "OVERDUE" ? 600 : 400 }}>
                               {formatDate(next.dueDate)}
@@ -319,8 +318,8 @@ export default function CasesPage() {
                             <span className="text-sm" style={{ color: "var(--text-muted)" }}>—</span>
                           )}
                         </td>
-                        <td><span className="text-sm" style={{ color: "var(--text-muted)" }}>{formatDate(c.updatedAt)}</span></td>
-                        <td>
+                        <td data-label="Updated"><span className="text-sm" style={{ color: "var(--text-muted)" }}>{formatDate(c.updatedAt)}</span></td>
+                        <td data-label="">
                           <div className="relative">
                             <button
                               onClick={(e) => { e.stopPropagation(); setOpenMenuId(openMenuId === c.id ? null : c.id); }}
@@ -337,9 +336,6 @@ export default function CasesPage() {
                               <div role="menu" className="absolute right-0 top-full mt-1 w-36 rounded-lg p-1 shadow-xl z-50 animate-fade-in" style={{ background: "var(--bg-card)", border: "1px solid var(--border-default)" }}>
                                 <button role="menuitem" onClick={(e) => { e.stopPropagation(); router.push(`/cases/${c.id}`); }} className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-sm hover:bg-[var(--bg-base)] transition-colors" style={{ color: "var(--text-primary)" }}>
                                   <Eye style={{ width: 14, height: 14 }} /> View
-                                </button>
-                                <button role="menuitem" onClick={(e) => { e.stopPropagation(); router.push(`/cases/${c.id}`); }} className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-sm hover:bg-[var(--bg-base)] transition-colors" style={{ color: "var(--text-primary)" }}>
-                                  <Edit3 style={{ width: 14, height: 14 }} /> Edit
                                 </button>
                                 <button role="menuitem" onClick={async (e) => {
                                     e.stopPropagation();

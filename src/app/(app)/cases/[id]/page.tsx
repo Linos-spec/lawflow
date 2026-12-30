@@ -22,7 +22,7 @@ import { formatCurrency, formatDate } from "@/lib/utils";
 interface CaseClient { id: string; name: string; email: string; phone: string | null; clientType: string; company: string | null; }
 interface CaseDeadline { id: string; title: string; dueDate: string; deadlineType: string; status: string; priority: string; }
 interface BillingLineItem { id: string; description: string; quantity: number; rate: number; amount: number; }
-interface BillingRecord { id: string; invoiceNumber: string; totalAmount: number; paidAmount: number; paymentStatus: string; issueDate: string | null; dueDate: string; lineItems: BillingLineItem[]; }
+interface BillingRecord { id: string; invoiceNumber: string; totalAmount: number; paidAmount: number; paymentStatus: string; issueDate: string | null; dueDate: string | null; lineItems: BillingLineItem[]; }
 interface CaseData {
   id: string; caseNumber: string; title: string; description: string | null; status: string; caseType: string; priority: string; notes: string | null; createdAt: string;
   openedDate: string | null; filingDate: string | null; statuteOfLimitations: string | null; jurisdiction: string | null; courtName: string | null;
@@ -190,6 +190,9 @@ export default function CaseWorkspace() {
       </div>
 
       {/* Tab bar */}
+      <select aria-label="Case section" className="lf-input case-picker" value={tab} onChange={e => setTab(e.target.value)}>
+        {TABS.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}
+      </select>
       <div className="record-tabs" style={{ display: "flex", gap: 2, borderBottom: "1px solid var(--border-default)", marginBottom: "1.25rem", overflowX: "auto" }}>
         {TABS.map((t) => {
           const on = tab === t.key; const Icon = t.icon;
@@ -388,12 +391,12 @@ export default function CaseWorkspace() {
             {c.billingRecords.length > 0 ? (
               <>
                 <div style={{ padding: "0.9rem 1.25rem", borderBottom: "1px solid var(--border-light)" }}><H2>Invoices</H2></div>
-                <table className="lf-table">
+                <table className="lf-table stack-table">
                   <thead><tr><th>Invoice</th><th>Issued</th><th>Due</th><th>Amount</th><th>Paid</th><th>Status</th></tr></thead>
                   <tbody>
                     {c.billingRecords.map((b) => {
                       const bs = paymentStyles[b.paymentStatus] || paymentStyles.UNPAID;
-                      return <tr key={b.id}><td style={{ fontWeight: 500, color: "var(--navy)" }}>{b.invoiceNumber}</td><td>{b.issueDate ? formatDate(b.issueDate) : "—"}</td><td>{formatDate(b.dueDate)}</td><td style={{ fontWeight: 600 }}>{formatCurrency(Number(b.totalAmount))}</td><td>{formatCurrency(Number(b.paidAmount))}</td><td><span className="lf-badge" style={{ background: bs.bg, color: bs.text }}>{formatStatusLabel(b.paymentStatus)}</span></td></tr>;
+                      return <tr key={b.id}><td data-label="Invoice" style={{ fontWeight: 500, color: "var(--navy)" }}>{b.invoiceNumber}</td><td data-label="Issued">{b.issueDate ? formatDate(b.issueDate) : "—"}</td><td data-label="Due">{b.dueDate ? formatDate(b.dueDate) : "Not set"}</td><td data-label="Amount" style={{ fontWeight: 600 }}>{formatCurrency(Number(b.totalAmount))}</td><td data-label="Paid">{formatCurrency(Number(b.paidAmount))}</td><td data-label="Status"><span className="lf-badge" style={{ background: bs.bg, color: bs.text }}>{formatStatusLabel(b.paymentStatus)}</span></td></tr>;
                     })}
                   </tbody>
                 </table>

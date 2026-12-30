@@ -106,6 +106,14 @@ test("Firm overview, deadline filters, global lookup and case preview", async ({
         clientId: client.id,
         caseId: cases[0].id,
         invoiceNumber: "INV-948",
+        lineItems: {
+          create: {
+            description: "Commercial lease review and negotiation",
+            quantity: 30,
+            rate: 650,
+            amount: 19500,
+          },
+        },
         totalAmount: 19500,
         paidAmount: 1250,
         paymentStatus: "PARTIAL",
@@ -230,8 +238,8 @@ test("Firm overview, deadline filters, global lookup and case preview", async ({
       "/deadlines/new",
       "/leads",
       "/leads/" + lead.id,
-      "/intake",
-      "/intake/new",
+      "/cases",
+      "/cases/" + cases[0].id,
       "/ai-intake",
       "/ai",
       "/ai-employee",
@@ -247,6 +255,13 @@ test("Firm overview, deadline filters, global lookup and case preview", async ({
       "/consult/" + firm.publicId,
       "/admin",
     ];
+    for (const alias of ["/intake", "/intake/new"]) {
+      const redirect = await page.request.get(alias, { maxRedirects: 0 });
+      expect(redirect.status()).toBe(307);
+      expect(new URL(redirect.headers().location, page.url()).pathname).toBe(
+        "/leads",
+      );
+    }
     const failures: string[] = [];
     for (const path of paths) {
       const response = await page.goto(path);
@@ -323,6 +338,44 @@ test("Firm overview, deadline filters, global lookup and case preview", async ({
           const section = page.getByLabel("Settings section");
           await section.selectOption("profile");
           await expect(section).toHaveValue("profile");
+        }
+        if (width === 320 && path === "/settings") {
+          await page.getByLabel("Settings section").selectOption("audit");
+          await expect(page.getByLabel("Search audit log")).toBeVisible();
+          await page.waitForLoadState("networkidle");
+        }
+        if (width === 320 && path === "/cases/" + cases[0].id) {
+          await page.getByLabel("Case section").selectOption("billing");
+          await expect(
+            page.getByText("Not set", { exact: true }),
+          ).toBeVisible();
+        }
+        if (width === 320 && path === "/cases") {
+          await expect(page.getByLabel("Sort by matter")).toBeVisible();
+          await expect(page.locator(".matter-table th:visible")).toHaveCount(2);
+          await page
+            .locator(".matter-table tbody [aria-haspopup=menu]")
+            .first()
+            .click();
+          await expect(
+            page.getByRole("menuitem", { name: "View" }),
+          ).toBeVisible();
+          await page
+            .locator(".matter-table tbody [aria-haspopup=menu]")
+            .first()
+            .click();
+        }
+        if (width <= 390) {
+          const clipped = await page
+            .locator(".stack-table")
+            .evaluateAll((tables) =>
+              tables.some(
+                (t) =>
+                  t.parentElement!.scrollWidth >
+                  t.parentElement!.clientWidth + 1,
+              ),
+            );
+          expect(clipped, path).toBe(false);
         }
         const overflow = await page.evaluate(() => {
           const el =

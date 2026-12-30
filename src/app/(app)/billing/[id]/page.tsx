@@ -84,7 +84,7 @@ export default function InvoiceDetailPage() {
             <div style={{ fontSize: "0.85rem", color: "var(--text-muted)", marginTop: 2 }}>Invoice</div>
           </div>
           <div style={{ textAlign: "right" }}>
-            <div style={{ fontFamily: "var(--font-heading)", fontSize: "1.5rem", fontWeight: 800, color: "var(--navy)" }}>{inv.invoiceNumber}</div>
+            <h1 style={{ fontFamily: "var(--font-heading)", fontSize: "1.5rem", fontWeight: 800, color: "var(--navy)" }}><span className="sr-only">Invoice </span>{inv.invoiceNumber}</h1>
             <span style={{ display: "inline-block", marginTop: 4, fontSize: "0.72rem", fontWeight: 700, background: ss.bg, color: ss.text, padding: "0.15rem 0.6rem", borderRadius: 999 }}>{label(inv.paymentStatus)}</span>
           </div>
         </div>
@@ -104,7 +104,7 @@ export default function InvoiceDetailPage() {
           </div>
         </div>
 
-        <table style={{ width: "100%", borderCollapse: "collapse", marginTop: "1.75rem" }}>
+        <table className="stack-table invoice-items" style={{ width: "100%", borderCollapse: "collapse", marginTop: "1.75rem" }}>
           <thead>
             <tr style={{ borderBottom: "2px solid var(--border-default)", fontSize: "0.72rem", textTransform: "uppercase", color: "var(--text-secondary)", textAlign: "left" }}>
               <th style={{ padding: "0.5rem 0.4rem", fontWeight: 700 }}>Description</th>
@@ -118,17 +118,17 @@ export default function InvoiceDetailPage() {
               <tr><td colSpan={4} style={{ padding: "0.8rem 0.4rem", fontSize: "0.85rem", color: "var(--text-muted)" }}>No line items.</td></tr>
             ) : inv.lineItems.map((li) => (
               <tr key={li.id} style={{ borderBottom: "1px solid var(--border-light)", fontSize: "0.88rem", color: "var(--navy)" }}>
-                <td style={{ padding: "0.6rem 0.4rem" }}>{li.description}</td>
-                <td style={{ padding: "0.6rem 0.4rem", textAlign: "right" }}>{li.quantity}</td>
-                <td style={{ padding: "0.6rem 0.4rem", textAlign: "right" }}>{formatCurrency(Number(li.rate))}</td>
-                <td style={{ padding: "0.6rem 0.4rem", textAlign: "right", fontWeight: 600 }}>{formatCurrency(Number(li.amount))}</td>
+                <td data-label="Description" style={{ padding: "0.6rem 0.4rem" }}>{li.description}</td>
+                <td data-label="Quantity" style={{ padding: "0.6rem 0.4rem", textAlign: "right" }}>{li.quantity}</td>
+                <td data-label="Rate" style={{ padding: "0.6rem 0.4rem", textAlign: "right" }}>{formatCurrency(Number(li.rate))}</td>
+                <td data-label="Amount" style={{ padding: "0.6rem 0.4rem", textAlign: "right", fontWeight: 600 }}>{formatCurrency(Number(li.amount))}</td>
               </tr>
             ))}
           </tbody>
         </table>
 
         <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "1.25rem" }}>
-          <div style={{ width: 260 }}>
+          <div style={{ width: "min(260px,100%)" }}>
             <Line l="Total" v={formatCurrency(Number(inv.totalAmount))} />
             <Line l="Paid" v={formatCurrency(Number(inv.paidAmount))} />
             <div style={{ borderTop: "2px solid var(--border-default)", marginTop: 6, paddingTop: 6 }}>

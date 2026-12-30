@@ -44,7 +44,7 @@ export function AuditLogViewer() {
   useEffect(() => { load(); }, [category]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="lf-card">
+    <div className="lf-card audit-view">
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: "0.25rem" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <ScrollText style={{ width: 18, height: 18, color: "var(--navy)" }} />
@@ -59,14 +59,14 @@ export function AuditLogViewer() {
       </p>
 
       <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", marginBottom: "1rem", flexWrap: "wrap" }}>
-        <div style={{ display: "flex", gap: 4 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
           {CATEGORIES.map((c) => (
             <button key={c.key} onClick={() => setCategory(c.key)} className={`lf-pill ${category === c.key ? "lf-pill-active" : ""}`} style={{ fontSize: "0.8rem" }}>{c.label}</button>
           ))}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 6, flex: 1, minWidth: 180, border: "1px solid var(--border-default)", borderRadius: 8, padding: "0.15rem 0.6rem", background: "var(--bg-card)" }}>
           <Search style={{ width: 15, height: 15, color: "var(--text-muted)" }} />
-          <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && load()} placeholder="Search action, record, or person…" style={{ flex: 1, minWidth: 0, border: "none", outline: "none", background: "transparent", fontSize: "0.85rem", color: "var(--navy)", padding: "0.4rem 0" }} />
+          <input aria-label="Search audit log" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && load()} placeholder="Search action, record, or person…" style={{ flex: 1, minWidth: 0, border: "none", outline: "none", background: "transparent", fontSize: "0.85rem", color: "var(--navy)", padding: "0.4rem 0" }} />
         </div>
       </div>
 
@@ -79,7 +79,7 @@ export function AuditLogViewer() {
           {logs.map((l) => {
             const cc = categoryColor[l.category] || categoryColor.data;
             return (
-              <div key={l.id} style={{ display: "flex", alignItems: "center", gap: "0.75rem", padding: "0.6rem 0", borderBottom: "1px solid var(--border-light)" }}>
+              <div className="audit-entry" key={l.id} style={{ display: "flex", alignItems: "center", gap: "0.75rem", padding: "0.6rem 0", borderBottom: "1px solid var(--border-light)" }}>
                 <span style={{ fontSize: "0.68rem", fontWeight: 700, textTransform: "uppercase", background: cc.bg, color: cc.text, padding: "0.1rem 0.45rem", borderRadius: 999, flexShrink: 0, minWidth: 58, textAlign: "center" }}>{l.category}</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <p style={{ fontSize: "0.86rem", color: "var(--navy)" }}><span style={{ fontFamily: "var(--font-mono, monospace)", fontWeight: 600 }}>{l.action}</span>{l.entityLabel ? ` — ${l.entityLabel}` : ""}</p>

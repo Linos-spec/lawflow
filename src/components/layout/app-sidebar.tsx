@@ -59,7 +59,6 @@ const navGroups: NavGroup[] = [
     label: "Intake",
     items: [
       { label: "Leads", href: "/leads", icon: UserPlus },
-      { label: "Intake forms", href: "/intake", icon: ClipboardCheck },
       { label: "AI Intake", href: "/ai-intake", icon: Bot },
     ],
   },

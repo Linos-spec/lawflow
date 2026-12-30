@@ -169,7 +169,7 @@ export default function AiIntakePage() {
               <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)", marginTop: 4 }}>Share your public intake link from the Leads page, or add one manually.</p>
             </div>
           ) : (
-            <table className="lf-table" style={{ width: "100%", borderCollapse: "collapse" }}>
+            <table className="lf-table stack-table queue-table" style={{ width: "100%", borderCollapse: "collapse" }}>
               <thead>
                 <tr style={{ fontSize: "0.7rem", textTransform: "uppercase", letterSpacing: "0.04em", color: "var(--text-secondary)", textAlign: "left" }}>
                   <th style={{ padding: "0.6rem 1rem", fontWeight: 700 }}>Prospect</th>
@@ -184,11 +184,11 @@ export default function AiIntakePage() {
                   const selected = it.id === selectedId;
                   return (
                     <tr key={it.id} onClick={() => setSelectedId(it.id)} style={{ cursor: "pointer", borderTop: "1px solid var(--border-light)", background: selected ? "var(--bg-base)" : "transparent", boxShadow: selected ? "inset 3px 0 0 var(--gold)" : undefined }}>
-                      <td style={{ padding: "0.7rem 1rem", fontWeight: 600, color: "var(--navy)", fontSize: "0.875rem" }}>{it.name}</td>
-                      <td style={{ padding: "0.7rem 0.5rem", fontSize: "0.85rem", color: "var(--text-secondary)" }}>{CASE_TYPE_LABELS[it.caseType] || it.caseType}</td>
-                      <td style={{ padding: "0.7rem 0.5rem" }}><StatusBadge status={it.intakeStatus} /></td>
-                      <td style={{ padding: "0.7rem 0.5rem", fontSize: "0.82rem", color: it.assignedTo ? "var(--navy)" : "var(--text-muted)" }}>{it.assignedTo?.name || "Unassigned"}</td>
-                      <td style={{ padding: "0.7rem 1rem", fontSize: "0.8rem", color: "var(--text-muted)", textAlign: "right", whiteSpace: "nowrap" }}>{fmtDate(it.createdAt)}</td>
+                      <td data-label="Prospect" style={{ padding: "0.7rem 1rem", fontWeight: 600, color: "var(--navy)", fontSize: "0.875rem" }}>{it.name}</td>
+                      <td data-label="Matter type" style={{ padding: "0.7rem 0.5rem", fontSize: "0.85rem", color: "var(--text-secondary)" }}>{CASE_TYPE_LABELS[it.caseType] || it.caseType}</td>
+                      <td data-label="Status" style={{ padding: "0.7rem 0.5rem" }}><StatusBadge status={it.intakeStatus} /></td>
+                      <td data-label="Owner" style={{ padding: "0.7rem 0.5rem", fontSize: "0.82rem", color: it.assignedTo ? "var(--navy)" : "var(--text-muted)" }}>{it.assignedTo?.name || "Unassigned"}</td>
+                      <td data-label="Received" style={{ padding: "0.7rem 1rem", fontSize: "0.8rem", color: "var(--text-muted)", textAlign: "right", whiteSpace: "nowrap" }}>{fmtDate(it.createdAt)}</td>
                     </tr>
                   );
                 })}

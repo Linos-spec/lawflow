@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2, Plus, Copy, Check, X, Sparkles, Download, Mail, Link2 } from "lucide-react";
 import { toast } from "sonner";
@@ -245,7 +246,7 @@ export default function LeadsPage() {
       ) : (
         <div className="lf-card" style={{ padding: 0, overflow: "hidden" }}>
           <div style={{ overflowX: "auto" }}>
-            <table className="lf-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
+            <table className="lf-table stack-table lead-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
               <thead>
                 <tr style={{ textAlign: "left", background: "var(--bg-base)", color: "var(--text-muted)", fontSize: "0.68rem", textTransform: "uppercase", letterSpacing: "0.04em" }}>
                   <Th>Lead / Contact</Th><Th>Matter / AI summary</Th><Th>Source / Received</Th><Th>AI score / Why</Th><Th>Conflict</Th><Th>Stage / Next step</Th><Th>Owner / Key date</Th><Th></Th>
@@ -258,22 +259,22 @@ export default function LeadsPage() {
                   const tint = flagged ? "var(--warning-bg, #fdf3e3)" : l.stage === "CONVERTED" ? "var(--success-bg, #ecf7f1)" : undefined;
                   return (
                     <tr key={l.id} onClick={() => router.push(`/leads/${l.id}`)} style={{ borderTop: "1px solid var(--border-default)", cursor: "pointer", background: tint }}>
-                      <Td>
+                      <Td label="Contact">
                         <div style={{ fontWeight: 700, color: "var(--navy)" }}>{l.name}</div>
                         <div style={{ fontSize: "0.74rem", color: "var(--text-muted)" }}>{l.email || "—"}</div>
                         {l.phone && <div style={{ fontSize: "0.74rem", color: "var(--text-muted)" }}>{l.phone}</div>}
                       </Td>
-                      <Td style={{ maxWidth: 230 }}>
+                      <Td label="Matter" style={{ maxWidth: 230 }}>
                         <span className="lf-badge" style={{ background: "rgba(15,27,51,0.06)", color: "var(--navy)", fontSize: "0.68rem" }}>{CASE_TYPE_LABELS[l.caseType] || l.caseType}</span>
                         <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)", marginTop: 4, lineHeight: 1.35, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
                           {l.aiSummary || l.description || "—"}
                         </div>
                       </Td>
-                      <Td>
+                      <Td label="Source">
                         <div style={{ color: "var(--navy)", fontWeight: 600 }}>{SOURCE_LABELS[l.source] || l.source}</div>
                         <div style={{ fontSize: "0.74rem", color: "var(--text-muted)" }}>{fmtReceived(l.createdAt)}</div>
                       </Td>
-                      <Td style={{ minWidth: 130 }}>
+                      <Td label="AI score" style={{ minWidth: 130 }}>
                         {l.qualificationScore != null ? (
                           <>
                             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -286,21 +287,21 @@ export default function LeadsPage() {
                           </>
                         ) : <span style={{ fontSize: "0.76rem", color: "var(--text-muted)", fontStyle: "italic" }}>Scoring in progress</span>}
                       </Td>
-                      <Td>
+                      <Td label="Conflict">
                         <span style={{ display: "inline-flex", alignItems: "center", gap: 4, background: cb.bg, color: cb.text, borderRadius: 999, padding: "0.15rem 0.55rem", fontSize: "0.72rem", fontWeight: 600, whiteSpace: "nowrap" }}>
                           <cb.Icon style={{ width: 12, height: 12 }} /> {l.conflictStatus === "POTENTIAL" ? "Potential match" : l.conflictStatus === "PENDING" ? "Not run" : cb.label}
                         </span>
                       </Td>
-                      <Td>
+                      <Td label="Stage">
                         <div style={{ fontWeight: 600, color: "var(--navy)" }}>{STAGE_LABELS[l.stage] || l.stage}</div>
                         <div style={{ fontSize: "0.74rem", color: flagged ? "var(--warning,#b7791f)" : "var(--text-muted)" }}>{nextStepFor(l)}</div>
                       </Td>
-                      <Td>
+                      <Td label="Owner">
                         <div style={{ color: l.assignedTo ? "var(--navy)" : "var(--text-muted)", fontWeight: l.assignedTo ? 600 : 400 }}>{l.assignedTo?.name || "Unassigned"}</div>
                         <div style={{ fontSize: "0.74rem", color: "var(--text-muted)" }}>{l.importantDates || "None"}</div>
                       </Td>
-                      <Td style={{ textAlign: "right" }}>
-                        <span style={{ color: "var(--gold)", fontSize: "0.78rem", fontWeight: 600, whiteSpace: "nowrap" }}>Open →</span>
+                      <Td label="" style={{ textAlign: "right" }}>
+                        <Link href={`/leads/${l.id}`} onClick={e => e.stopPropagation()} aria-label={`Open lead ${l.name}`} className="lf-btn lf-btn-outline">Open →</Link>
                       </Td>
                     </tr>
                   );
@@ -323,7 +324,7 @@ export default function LeadsPage() {
 
 const chanBtn: React.CSSProperties = { maxWidth: "100%", overflowWrap: "anywhere", textAlign: "left", display: "inline-flex", alignItems: "center", gap: 5, background: "none", border: "none", cursor: "pointer", fontSize: "0.8rem", color: "var(--text-secondary)", fontFamily: "var(--font-mono, monospace)" };
 const Th = ({ children }: { children?: React.ReactNode }) => <th style={{ padding: "0.6rem 0.8rem", fontWeight: 700 }}>{children}</th>;
-const Td = ({ children, style }: { children?: React.ReactNode; style?: React.CSSProperties }) => <td style={{ padding: "0.7rem 0.8rem", verticalAlign: "top", ...style }}>{children}</td>;
+const Td = ({ label, children, style }: { label: string; children?: React.ReactNode; style?: React.CSSProperties }) => <td data-label={label} style={{ padding: "0.7rem 0.8rem", verticalAlign: "top", ...style }}>{children}</td>;
 
 function humanAge(ms: number): string {
   const m = Math.floor(ms / 60000);

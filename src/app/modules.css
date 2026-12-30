@@ -596,3 +596,153 @@
     font-size: clamp(16px, 5cqi, 22px) !important;
   }
 }
+
+/* Use the table's available space, including split panes and the platform console. */
+.legal-surface .case-picker {
+  display: none;
+}
+.legal-surface :is(.audit-entry, #invoice) {
+  overflow-wrap: anywhere;
+}
+.audit-view > div:first-child {
+  flex-wrap: wrap;
+}
+@container module (max-width:1020px) {
+  .legal-surface .case-picker {
+    display: block;
+    margin: 0 0 18px;
+    min-height: 44px;
+  }
+  .legal-surface .record-tabs {
+    display: none !important;
+  }
+}
+@container module (max-width:600px) {
+  .audit-view .audit-entry {
+    display: grid !important;
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: 6px !important;
+  }
+  .audit-entry > div {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  .audit-entry > span:last-child {
+    justify-self: end;
+  }
+  .legal-surface #invoice {
+    padding: 16px !important;
+  }
+}
+@media screen {
+  .legal-surface div:has(> .stack-table) {
+    container: records / inline-size;
+  }
+  @container records (max-width:660px) {
+    .legal-surface .stack-table,
+    .stack-table tbody {
+      display: block;
+      width: 100%;
+      min-width: 0;
+    }
+    .stack-table thead {
+      position: absolute;
+      clip-path: inset(50%);
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+    }
+    .stack-table.matter-table thead {
+      position: static;
+      clip-path: none;
+      width: auto;
+      height: auto;
+      display: block;
+    }
+    .stack-table.matter-table thead tr {
+      background: #f6f8fc;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    .stack-table.matter-table th:not(:has(button)) {
+      display: none;
+    }
+    .legal-surface .matter-table thead th:has(button) {
+      display: block;
+      padding: 0;
+    }
+    .matter-table th button {
+      min-height: 40px;
+      padding: 6px 10px;
+    }
+    .stack-table tbody tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border-default);
+    }
+    .legal-surface .stack-table tbody td[data-label] {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 5px 0 !important;
+      min-width: 0 !important;
+      max-width: 100% !important;
+      border: none;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      text-align: right;
+    }
+    .stack-table td[data-label] > * {
+      min-width: 0;
+      max-width: 100%;
+      white-space: normal !important;
+    }
+    .stack-table td[data-label]::before {
+      content: attr(data-label);
+      color: var(--text-muted);
+      font-size: 12px;
+      flex: none;
+    }
+    .legal-surface .stack-table tbody td:first-child[data-label] {
+      display: block;
+      text-align: left;
+      font-weight: 600;
+      padding-bottom: 8px !important;
+    }
+    .stack-table td:first-child[data-label]::before {
+      display: none;
+    }
+    .stack-table .lf-badge {
+      text-align: center;
+    }
+    .legal-surface .lead-table tbody tr {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 12px;
+    }
+    .legal-surface .lead-table tbody td[data-label] {
+      display: block;
+      text-align: left;
+    }
+    .lead-table td[data-label]::before {
+      display: block;
+      margin-bottom: 3px;
+    }
+    .lead-table td:is(:first-child, :nth-child(2), :last-child) {
+      grid-column: 1/-1;
+    }
+    .lead-table td:last-child a {
+      width: 100%;
+      justify-content: center;
+    }
+    .matter-table td:first-child button {
+      min-height: 36px;
+    }
+    .matter-table [aria-haspopup="menu"] {
+      min-width: 40px;
+      min-height: 40px;
+    }
+  }
+}

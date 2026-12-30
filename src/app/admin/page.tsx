@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { Loader2, Building2, Users, DollarSign, TrendingUp, AlertTriangle, Search, Clock, ShieldAlert, Inbox, Check, X, Mail } from "lucide-react";
+import Link from "next/link";
 import { toast } from "sonner";
 
 interface FirmRow {
@@ -112,6 +113,7 @@ export default function AdminPage() {
       <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--bg-base)", padding: "2rem" }}>
         <div className="lf-card" style={{ maxWidth: 440, textAlign: "center", padding: "2.5rem" }}>
           <ShieldAlert style={{ width: 40, height: 40, color: "var(--danger)", margin: "0 auto 0.75rem" }} />
+          <Link className="lf-btn lf-btn-outline mb-4" href="/dashboard">← Back to workspace</Link>
           <h1 style={{ fontFamily: "var(--font-heading)", fontWeight: 700, color: "var(--navy)", fontSize: "1.2rem" }}>Platform access only</h1>
           <p style={{ color: "var(--text-secondary)", marginTop: "0.5rem", fontSize: "0.9rem" }}>
             This console is for the Linoscore Legal operator. Your account isn&apos;t on the platform-admin allowlist.
@@ -125,6 +127,7 @@ export default function AdminPage() {
     <div style={{ minHeight: "100vh", background: "var(--bg-base)", padding: "1.5rem" }}>
       <div style={{ maxWidth: 1200, margin: "0 auto" }}>
         <div style={{ marginBottom: "1rem" }}>
+          <Link className="lf-btn lf-btn-outline mb-4" href="/dashboard">← Back to workspace</Link>
           <h1 style={{ fontFamily: "var(--font-heading)", fontSize: "1.6rem", fontWeight: 800, color: "var(--navy)" }}>Platform Console</h1>
           <p style={{ color: "var(--text-secondary)", fontSize: "0.9rem" }}>Every firm on Linoscore Legal — monitor and manage your customers.</p>
         </div>
@@ -182,7 +185,7 @@ export default function AdminPage() {
             {/* Firm table */}
             <div className="lf-card" style={{ padding: 0, overflow: "hidden" }}>
               <div style={{ overflowX: "auto" }}>
-                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
+                <table className="stack-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
                   <thead>
                     <tr style={{ background: "var(--bg-base)", textAlign: "left", color: "var(--text-muted)", fontSize: "0.72rem", textTransform: "uppercase", letterSpacing: "0.04em" }}>
                       <Th>Firm</Th><Th>Status</Th><Th>Seats</Th><Th>Matters</Th><Th>Clients</Th><Th>MRR</Th><Th>Trial</Th><Th>Last active</Th><Th>Joined</Th><Th></Th>
@@ -193,19 +196,19 @@ export default function AdminPage() {
                       const s = STATUS[f.status] || STATUS.none;
                       return (
                         <tr key={f.id} style={{ borderTop: "1px solid var(--border-default)" }}>
-                          <Td>
+                          <Td label="Firm">
                             <div style={{ fontWeight: 600, color: "var(--navy)" }}>{f.name}</div>
                             <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>{f.email || "—"}{f.calendlyConnected ? " · 📅" : ""}</div>
                           </Td>
-                          <Td><span className="lf-badge" style={{ background: s.bg, color: s.fg }}>{s.label}</span></Td>
-                          <Td>{f.seats}</Td>
-                          <Td>{f.matters}</Td>
-                          <Td>{f.clients}</Td>
-                          <Td style={{ fontWeight: 600, color: f.mrr > 0 ? "var(--navy)" : "var(--text-muted)" }}>{f.mrr > 0 ? money(f.mrr) : "—"}</Td>
-                          <Td>{f.status === "trialing" && f.trialDaysLeft != null ? <span style={{ color: f.trialDaysLeft <= 3 ? "var(--danger)" : "var(--text-secondary)", display: "inline-flex", alignItems: "center", gap: 3 }}><Clock style={{ width: 12, height: 12 }} />{f.trialDaysLeft}d</span> : "—"}</Td>
-                          <Td style={{ color: "var(--text-muted)" }}>{fmtAgo(f.lastActivity)}</Td>
-                          <Td style={{ color: "var(--text-muted)" }}>{fmtDate(f.createdAt)}</Td>
-                          <Td>
+                          <Td label="Status"><span className="lf-badge" style={{ background: s.bg, color: s.fg }}>{s.label}</span></Td>
+                          <Td label="Seats">{f.seats}</Td>
+                          <Td label="Matters">{f.matters}</Td>
+                          <Td label="Clients">{f.clients}</Td>
+                          <Td label="MRR" style={{ fontWeight: 600, color: f.mrr > 0 ? "var(--navy)" : "var(--text-muted)" }}>{f.mrr > 0 ? money(f.mrr) : "—"}</Td>
+                          <Td label="Trial">{f.status === "trialing" && f.trialDaysLeft != null ? <span style={{ color: f.trialDaysLeft <= 3 ? "var(--danger)" : "var(--text-secondary)", display: "inline-flex", alignItems: "center", gap: 3 }}><Clock style={{ width: 12, height: 12 }} />{f.trialDaysLeft}d</span> : "—"}</Td>
+                          <Td label="Last active" style={{ color: "var(--text-muted)" }}>{fmtAgo(f.lastActivity)}</Td>
+                          <Td label="Joined" style={{ color: "var(--text-muted)" }}>{fmtDate(f.createdAt)}</Td>
+                          <Td label="">
                             <button onClick={() => extendTrial(f)} disabled={busyId === f.id} className="lf-btn lf-btn-outline" style={{ padding: "0.3rem 0.6rem", fontSize: "0.78rem", whiteSpace: "nowrap" }}>
                               {busyId === f.id ? <Loader2 style={{ width: 13, height: 13, animation: "spin 1s linear infinite" }} /> : "Extend trial"}
                             </button>
@@ -287,4 +290,4 @@ function Stat({ icon, label, value, sub, accent }: { icon: React.ReactNode; labe
 }
 
 const Th = ({ children }: { children?: React.ReactNode }) => <th style={{ padding: "0.6rem 0.75rem", fontWeight: 700 }}>{children}</th>;
-const Td = ({ children, style }: { children?: React.ReactNode; style?: React.CSSProperties }) => <td style={{ padding: "0.6rem 0.75rem", ...style }}>{children}</td>;
+const Td = ({ label, children, style }: { label: string; children?: React.ReactNode; style?: React.CSSProperties }) => <td data-label={label} style={{ padding: "0.6rem 0.75rem", ...style }}>{children}</td>;
