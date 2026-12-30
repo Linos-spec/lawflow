@@ -204,7 +204,7 @@ export default function LeadsPage() {
               <Mail style={{ width: 14, height: 14, color: "var(--gold)" }} /> {intakeEmail} {copied === "email" ? <Check style={{ width: 13, height: 13, color: "var(--success,#2e7d5b)" }} /> : <Copy style={{ width: 13, height: 13, opacity: 0.5 }} />}
             </button>
           )}
-          <button onClick={() => setShowInbox((s) => !s)} style={{ marginLeft: "auto", background: "none", border: "none", color: "var(--gold)", fontWeight: 600, fontSize: "0.82rem", cursor: "pointer" }}>
+          <button onClick={() => setShowInbox((s) => !s)} style={{ marginLeft: "auto", background: "none", border: "none", color: "var(--brand)", fontWeight: 600, fontSize: "0.82rem", cursor: "pointer" }}>
             {showInbox ? "Hide" : "Log an email"}
           </button>
         </div>
@@ -321,7 +321,7 @@ export default function LeadsPage() {
   );
 }
 
-const chanBtn: React.CSSProperties = { display: "inline-flex", alignItems: "center", gap: 5, background: "none", border: "none", cursor: "pointer", fontSize: "0.8rem", color: "var(--text-secondary)", fontFamily: "var(--font-mono, monospace)" };
+const chanBtn: React.CSSProperties = { maxWidth: "100%", overflowWrap: "anywhere", textAlign: "left", display: "inline-flex", alignItems: "center", gap: 5, background: "none", border: "none", cursor: "pointer", fontSize: "0.8rem", color: "var(--text-secondary)", fontFamily: "var(--font-mono, monospace)" };
 const Th = ({ children }: { children?: React.ReactNode }) => <th style={{ padding: "0.6rem 0.8rem", fontWeight: 700 }}>{children}</th>;
 const Td = ({ children, style }: { children?: React.ReactNode; style?: React.CSSProperties }) => <td style={{ padding: "0.7rem 0.8rem", verticalAlign: "top", ...style }}>{children}</td>;
 

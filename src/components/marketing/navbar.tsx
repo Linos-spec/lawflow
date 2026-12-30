@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import { Scale, Menu, X, ChevronDown, ArrowRight } from "lucide-react";
+import { Landmark, Menu, X, ChevronDown, ArrowRight } from "lucide-react";
 import { PRACTICE_AREAS, FIRM_SIZES, ROLES, type Segment } from "@/lib/solutions";
 
 const navLinks = [
@@ -42,7 +42,8 @@ export function MarketingNavbar() {
   // Close mobile menu on resize to desktop
   useEffect(() => {
     const handleResize = () => {
-      if (window.innerWidth >= 768) setMobileOpen(false);
+      if (window.innerWidth >= 1024) setMobileOpen(false);
+      else setSolOpen(false);
     };
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
@@ -52,7 +53,7 @@ export function MarketingNavbar() {
     <header
       className="fixed top-0 left-0 right-0 z-50 transition-all duration-300"
       style={{
-        background: scrolled ? "rgba(255, 255, 255, 0.95)" : "transparent",
+        background: scrolled ? "rgba(255, 255, 255, 0.98)" : "#102640",
         backdropFilter: scrolled ? "blur(12px) saturate(1.2)" : "none",
         WebkitBackdropFilter: scrolled ? "blur(12px) saturate(1.2)" : "none",
         boxShadow: scrolled ? "0 1px 3px rgba(15, 27, 51, 0.08), 0 1px 2px rgba(15, 27, 51, 0.04)" : "none",
@@ -78,10 +79,10 @@ export function MarketingNavbar() {
             style={{
               width: 36,
               height: 36,
-              background: "var(--gold)",
+              background: "#102640",
             }}
           >
-            <Scale style={{ width: 20, height: 20, color: "#fff" }} />
+            <Landmark style={{ width: 20, height: 20, color: "#f2cf84" }} />
           </div>
           <span
             style={{
@@ -97,7 +98,7 @@ export function MarketingNavbar() {
         </Link>
 
         {/* Desktop nav links */}
-        <div className="hidden md:flex items-center gap-8">
+        <div className="hidden lg:flex items-center gap-8">
           <button
             type="button"
             onMouseEnter={openSol}
@@ -136,7 +137,7 @@ export function MarketingNavbar() {
         </div>
 
         {/* Desktop CTA buttons */}
-        <div className="hidden md:flex items-center gap-3">
+        <div className="hidden lg:flex items-center gap-3">
           <Link
             href="/login"
             className="lf-btn lf-btn-outline"
@@ -167,7 +168,7 @@ export function MarketingNavbar() {
 
         {/* Mobile hamburger */}
         <button
-          className="md:hidden flex items-center justify-center"
+          className="lg:hidden flex items-center justify-center"
           onClick={() => setMobileOpen(!mobileOpen)}
           ref={menu} aria-expanded={mobileOpen} aria-controls="mobile-nav"
           aria-label={mobileOpen ? "Close menu" : "Open menu"}
@@ -197,10 +198,10 @@ export function MarketingNavbar() {
       {/* Desktop Solutions mega-menu */}
       {solOpen && (
         <div
-          className="hidden md:block"
+          className="hidden lg:block"
           onMouseEnter={openSol}
           onMouseLeave={closeSol}
-          style={{ position: "absolute", top: 72, left: 0, right: 0, background: "#fff", borderTop: "1px solid var(--border-light)", borderBottom: "1px solid var(--border-light)", boxShadow: "0 12px 30px rgba(15,27,51,0.12)" }}
+          style={{ position: "absolute", maxHeight: "calc(100dvh - 72px)", overflowY: "auto", top: 72, left: 0, right: 0, background: "#fff", borderTop: "1px solid var(--border-light)", borderBottom: "1px solid var(--border-light)", boxShadow: "0 12px 30px rgba(15,27,51,0.12)" }}
         >
           <div style={{ maxWidth: 1100, margin: "0 auto", padding: "1.75rem 2rem", display: "grid", gridTemplateColumns: "1.3fr 1fr 1fr", gap: "2rem" }}>
             <MegaCol title="By practice area" href="/solutions#practice-areas" items={PRACTICE_AREAS.slice(0, 8)} two onNavigate={() => setSolOpen(false)} />
@@ -220,7 +221,7 @@ export function MarketingNavbar() {
 
       {/* Mobile menu panel */}
       <div
-        id="mobile-nav" hidden={!mobileOpen} className="md:hidden overflow-hidden transition-all duration-300 ease-in-out"
+        id="mobile-nav" hidden={!mobileOpen} className="lg:hidden overflow-hidden transition-all duration-300 ease-in-out"
         style={{
           maxHeight: "calc(100dvh - 72px)", overflowY:"auto",
           opacity: mobileOpen ? 1 : 0,

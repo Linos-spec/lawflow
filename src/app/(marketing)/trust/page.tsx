@@ -26,7 +26,7 @@ function Section({ id, title, children }: { id: string; title: string; children:
 export default function TrustPage() {
   return (
     <div style={{ minHeight: "100vh", background: "var(--bg-base)" }}>
-      <div style={{ maxWidth: 820, margin: "0 auto", padding: "3rem 1.25rem 5rem" }}>
+      <div style={{ maxWidth: 820, margin: "0 auto", padding: "6.5rem 1.25rem 5rem" }}>
         <Link href="/" style={{ fontSize: "0.85rem", color: "var(--brand)", textDecoration: "none" }}>← Linoscore Legal</Link>
 
         <h1 style={{ fontFamily: "var(--font-heading)", fontSize: "2.1rem", fontWeight: 800, color: "var(--navy)", marginTop: "1rem" }}>Trust &amp; Security</h1>

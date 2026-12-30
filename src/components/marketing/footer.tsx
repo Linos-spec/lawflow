@@ -2,7 +2,7 @@
 
 import { ContactEmail } from "@/components/marketing/contact-email";
 import Link from "next/link";
-import { Scale, Mail, MapPin } from "lucide-react";
+import { Landmark, Mail, MapPin } from "lucide-react";
 
 const productLinks = [
   { label: "Features", href: "/features" },
@@ -56,7 +56,7 @@ export function MarketingFooter() {
             }}
           >
             {/* Desktop layout: use CSS grid media query via responsive classes */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-10">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
               {/* Brand column */}
               <div className="md:col-span-1">
                 <Link
@@ -69,10 +69,10 @@ export function MarketingFooter() {
                     style={{
                       width: 36,
                       height: 36,
-                      background: "var(--gold)",
+                      background: "#102640",
                     }}
                   >
-                    <Scale style={{ width: 20, height: 20, color: "#fff" }} />
+                    <Landmark style={{ width: 20, height: 20, color: "#f2cf84" }} />
                   </div>
                   <span
                     style={{
@@ -190,7 +190,7 @@ export function MarketingFooter() {
                   Contact
                 </h4>
                 <div className="space-y-4">
-                  <div className="flex items-center gap-2.5 text-sm">
+                  <div className="flex items-center gap-2.5 text-sm" style={{overflowWrap: "anywhere"}}>
                     <Mail style={{ width: 16, height: 16, flexShrink: 0, opacity: 0.7 }} />
                     <ContactEmail />
                   </div>

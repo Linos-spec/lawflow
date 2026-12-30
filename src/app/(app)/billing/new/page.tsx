@@ -246,45 +246,45 @@ export default function NewInvoicePage() {
           </div>
           <div className="space-y-2">
             {lineItems.map((item, idx) => (
-              <div key={idx} className="flex items-start gap-2">
+              <div key={idx} className="invoice-line">
                 <div className="flex-1">
                   <input
                     type="text"
                     className="lf-input"
-                    placeholder="Description"
+                    aria-label={`Description for line ${idx+1}`} placeholder="Description"
                     value={item.description}
                     onChange={(e) => updateLine(idx, "description", e.target.value)}
                   />
                 </div>
-                <div style={{ width: 80 }}>
+                <div className="line-quantity">
                   <input
                     type="number"
                     className="lf-input"
-                    placeholder="Qty"
+                    aria-label={`Quantity for line ${idx+1}`} placeholder="Qty"
                     value={item.quantity}
                     onChange={(e) => updateLine(idx, "quantity", e.target.value)}
                     min="0.01" required
                     step="0.01"
                   />
                 </div>
-                <div style={{ width: 120 }}>
+                <div className="line-rate">
                   <input
                     type="number"
                     className="lf-input"
-                    placeholder="Rate ($)"
+                    aria-label={`Rate for line ${idx+1}`} placeholder="Rate ($)"
                     value={item.rate}
                     onChange={(e) => updateLine(idx, "rate", e.target.value)}
                     min="0"
                     step="0.01"
                   />
                 </div>
-                <div style={{ width: 90, paddingTop: 8 }} className="text-sm font-semibold text-right">
+                <div style={{ paddingTop: 8 }} className="text-sm font-semibold text-right">
                   ${preview(item).toFixed(2)}
                 </div>
                 {lineItems.length > 1 && (
                   <button
                     type="button"
-                    onClick={() => removeLine(idx)}
+                    aria-label={`Remove line ${idx + 1}`} onClick={() => removeLine(idx)}
                     className="lf-btn lf-btn-ghost"
                     style={{ padding: "0.5rem", color: "var(--danger)" }}
                   >

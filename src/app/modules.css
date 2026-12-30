@@ -536,3 +536,63 @@
     padding: 6px;
   }
 }
+
+.invoice-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 80px 120px minmax(90px, auto) auto;
+  align-items: start;
+  gap: 8px;
+}
+.legal-surface .settings-picker {
+  display: none;
+}
+.legal-surface .record-heading {
+  overflow-wrap: anywhere;
+}
+@container module (max-width: 980px) {
+  .legal-surface .settings-tabs {
+    display: none;
+  }
+  .legal-surface .settings-picker {
+    display: block;
+    margin-bottom: 18px;
+    min-height: 44px;
+  }
+}
+@container module (max-width: 680px) {
+  .invoice-line {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
+    align-items: center;
+    padding: 12px 0;
+    border-top: 1px solid var(--border-light);
+  }
+  .invoice-line > :first-child {
+    grid-column: 1 / -1;
+  }
+  .invoice-line > .text-right {
+    grid-column: 1 / -1;
+    overflow-wrap: anywhere;
+  }
+  .invoice-line > button {
+    grid-column: 3;
+    grid-row: 2;
+    min-height: 40px;
+  }
+  .invoice-line > div {
+    min-width: 0;
+  }
+  .invoice-line:only-child .line-rate {
+    grid-column: 2 / -1;
+  }
+  .legal-surface .client-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+  .client-stats .lf-card {
+    padding: 12px !important;
+    overflow-wrap: anywhere;
+  }
+  .client-stats .lf-card > div:nth-child(2) {
+    font-size: clamp(16px, 5cqi, 22px) !important;
+  }
+}

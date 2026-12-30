@@ -308,8 +308,22 @@ test("Firm overview, deadline filters, global lookup and case preview", async ({
                 : "detail")
             : "");
       if (process.env.WORKSPACE_SHOTS) await shot("module-" + file);
-      for (const width of [390, 1024, 1440]) {
+      for (const width of [320, 390, 768, 1024, 1440]) {
         await page.setViewportSize({ width, height: 900 });
+        if (width === 320 && path === "/billing/new") {
+          await page.getByRole("button", { name: "Add Line" }).click();
+          const description = page.getByLabel("Description for line 2");
+          await description.fill("Document review");
+          expect(
+            await description.evaluate((e) => e.clientWidth),
+          ).toBeGreaterThan(180);
+          await page.getByLabel("Remove line 2").click();
+        }
+        if (width === 390 && path === "/settings") {
+          const section = page.getByLabel("Settings section");
+          await section.selectOption("profile");
+          await expect(section).toHaveValue("profile");
+        }
         const overflow = await page.evaluate(() => {
           const el =
             document.querySelector("main#main-content") ??

@@ -246,7 +246,13 @@ export default function SettingsPage() {
       </div>
 
       {/* Tabs */}
-      <div className="lf-tabs">
+      <select className="lf-input settings-picker" aria-label="Settings section" value={activeTab}
+        onChange={e => setActiveTab(e.target.value as TabId)}>
+        {tabs.filter(tab => !ADMIN_TABS.includes(tab.id) || isAdmin).map(tab =>
+          <option key={tab.id} value={tab.id}>{tab.label}</option>
+        )}
+      </select>
+      <div className="lf-tabs settings-tabs">
         {tabs.filter((tab) => !ADMIN_TABS.includes(tab.id) || isAdmin).map((tab) => {
           const Icon = tab.icon;
           return (

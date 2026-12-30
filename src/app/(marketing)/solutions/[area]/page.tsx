@@ -66,12 +66,12 @@ export default async function PracticePage(props: Props) {
   const { label, slug, blurb } = await lookup(props);
   const [title, detail] = examples[slug];
   return (
-    <main>
+    <>
       <section className="bg-slate-900 text-white pt-32 pb-16 px-6 text-center">
         <Link href="/solutions" className="text-amber-300 underline">
           All solutions
         </Link>
-        <h1 className="text-4xl font-bold mt-5 mb-4">{label} intake</h1>
+        <h1 className="text-white text-3xl sm:text-4xl font-bold mt-5 mb-4">{label} intake</h1>
         <p className="max-w-xl mx-auto text-lg">{blurb}</p>
       </section>
       <section className="max-w-2xl mx-auto px-6 py-14">
@@ -85,6 +85,6 @@ export default async function PracticePage(props: Props) {
           Try a sample intake
         </Link>
       </section>
-    </main>
+    </>
   );
 }

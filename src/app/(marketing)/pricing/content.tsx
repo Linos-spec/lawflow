@@ -112,7 +112,7 @@ export default function PricingPage() {
       <section
         style={{
           textAlign: "center",
-          padding: "5rem 1.5rem 3rem",
+          padding: "6.5rem 1.5rem 3rem",
           maxWidth: 720,
           margin: "0 auto",
         }}
@@ -141,7 +141,7 @@ export default function PricingPage() {
         </p>
 
         {/* Introductory offer */}
-        <div className="lf-badge lf-badge-green" style={{ padding: "0.35rem 0.9rem", fontSize: "0.85rem" }}>
+        <div className="lf-badge lf-badge-green" style={{ whiteSpace: "normal", maxWidth: "100%", padding: "0.35rem 0.9rem", fontSize: "0.85rem" }}>
           Introductory pricing · $29 per active user
         </div>
       </section>
@@ -160,7 +160,7 @@ export default function PricingPage() {
             position: "relative",
             display: "flex",
             flexDirection: "column",
-            padding: "2.5rem 2rem",
+            padding: "2.5rem clamp(1rem, 5vw, 2rem)",
             borderColor: "var(--gold)",
             borderWidth: 2,
           }}
@@ -168,7 +168,7 @@ export default function PricingPage() {
           <span
             className="lf-badge lf-badge-gold"
             style={{
-              position: "absolute", top: "-0.75rem", left: "50%", transform: "translateX(-50%)",
+              background: "#fff4da", position: "absolute", top: "-0.75rem", left: "50%", transform: "translateX(-50%)",
               display: "inline-flex", alignItems: "center", gap: 4, padding: "0.25rem 0.875rem", fontSize: "0.75rem",
             }}
           >

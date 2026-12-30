@@ -85,7 +85,7 @@ export default function LeadDetailPage() {
   const latestCheck = lead.conflictChecks?.[0];
 
   return (
-    <div style={{ padding: "2rem", maxWidth: 900, margin: "0 auto" }}>
+    <div style={{ maxWidth: 900, margin: "0 auto" }}>
       <Link href="/leads" style={{ display: "inline-flex", alignItems: "center", gap: "0.375rem", color: "var(--text-secondary)", fontSize: "0.875rem", marginBottom: "1rem", textDecoration: "none" }}>
         <ArrowLeft style={{ width: 16, height: 16 }} /> Back to leads
       </Link>

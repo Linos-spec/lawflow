@@ -83,7 +83,7 @@ export default function ClientOverviewPage() {
   ];
 
   return (
-    <div style={{ padding: "2rem", maxWidth: 1100, margin: "0 auto" }}>
+    <div style={{ maxWidth: 1100, margin: "0 auto" }}>
       <Link href="/clients" style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--text-secondary)", fontSize: "0.875rem", marginBottom: "1rem", textDecoration: "none" }}>
         <ArrowLeft style={{ width: 16, height: 16 }} /> Back to clients
       </Link>
@@ -105,7 +105,7 @@ export default function ClientOverviewPage() {
             {client.address && <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><MapPin style={{ width: 14, height: 14 }} />{client.address}</span>}
           </div>
         </div>
-        <div style={{ display: "flex", gap: "0.5rem", flexShrink: 0, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: "0.5rem", maxWidth: "100%", flexWrap: "wrap" }}>
           <button onClick={() => router.push(`/clients/${clientId}/edit`)} className="lf-btn lf-btn-outline" style={{ padding: "0.5rem 0.875rem" }}>
             <Pencil style={{ width: 15, height: 15 }} /> Edit
           </button>
@@ -123,7 +123,7 @@ export default function ClientOverviewPage() {
       </div>
 
       {/* Stat row */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "0.875rem", marginBottom: "1.5rem" }}>
+      <div className="client-stats" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "0.875rem", marginBottom: "1.5rem" }}>
         {statCards.map((s) => (
           <div key={s.label} className="lf-card" style={{ padding: "1rem 1.15rem" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--text-muted)", fontSize: "0.72rem", textTransform: "uppercase", letterSpacing: "0.04em", fontWeight: 600 }}>

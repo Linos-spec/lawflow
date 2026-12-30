@@ -26,7 +26,7 @@ const FAQ: { q: string; a: string }[] = [
 export default function SecurityFaqPage() {
   return (
     <div style={{ minHeight: "100vh", background: "var(--bg-base)" }}>
-      <div style={{ maxWidth: 760, margin: "0 auto", padding: "3rem 1.25rem 5rem" }}>
+      <div style={{ maxWidth: 760, margin: "0 auto", padding: "6.5rem 1.25rem 5rem" }}>
         <Link href="/trust" style={{ fontSize: "0.85rem", color: "var(--brand)", textDecoration: "none" }}>← Trust &amp; Security</Link>
         <h1 style={{ fontFamily: "var(--font-heading)", fontSize: "2rem", fontWeight: 800, color: "var(--navy)", marginTop: "1rem" }}>Security FAQ</h1>
         <p style={{ fontSize: "1rem", color: "var(--text-secondary)", marginTop: "0.5rem", lineHeight: 1.6 }}>

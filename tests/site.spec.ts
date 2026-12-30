@@ -181,3 +181,35 @@ test("Public contact links survive Cloudflare email rewriting and hydration", as
     expect(errors, path).toEqual([]);
   }
 });
+
+test("Marketing navigation and headings remain visible at narrow and wide widths", async ({
+  page,
+}) => {
+  for (const path of [
+    "/pricing",
+    "/trust",
+    "/legal/privacy",
+    "/solutions",
+    "/solutions/immigration",
+  ]) {
+    await page.goto(path);
+    const header = page.locator("header.fixed");
+    await expect(header).toHaveCSS("background-color", "rgb(16, 38, 64)");
+    if (path.startsWith("/solutions"))
+      await expect(page.locator("h1")).toHaveCSS("color", "rgb(255, 255, 255)");
+    for (const width of [320, 768, 1440]) {
+      await page.setViewportSize({ width, height: 812 });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        path,
+      ).toBeLessThanOrEqual(width);
+      expect(
+        await page.locator("h1").evaluate((e) => e.getBoundingClientRect().top),
+      ).toBeGreaterThan(72);
+      if (width < 1024)
+        await expect(
+          page.getByRole("button", { name: "Open menu" }),
+        ).toBeVisible();
+    }
+  }
+});
