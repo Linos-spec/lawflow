@@ -1,0 +1,629 @@
+import { POLICY_VERSION } from "../src/lib/policies";
+import { hotp } from "../src/lib/mfa";
+import { createServer } from "node:http";
+import { test, expect } from "@playwright/test";
+import { PrismaClient } from "@prisma/client";
+import { SMTPServer } from "smtp-server";
+import { randomUUID } from "node:crypto";
+import { hash } from "bcryptjs";
+
+test("Firm workflows from intake to payment and invoice email", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(150000);
+  expect(process.env.LEGAL_TEST_DATABASE).toBe("isolated");
+  expect(new URL(process.env.DATABASE_URL!).hostname).toBe("127.0.0.1");
+  const messages: { to: string[]; body: string }[] = [];
+  let reject = false;
+  const smtp = new SMTPServer({
+    disabledCommands: ["STARTTLS"],
+    allowInsecureAuth: true,
+    authMethods: ["PLAIN", "LOGIN"],
+    disableReverseLookup: true,
+    onAuth(auth, _, cb) {
+      cb(null, { user: auth.username });
+    },
+    onData(stream, session, cb) {
+      let body = "";
+      stream.on("data", (chunk) => (body += chunk.toString()));
+      stream.on("end", () => {
+        if (reject) return cb(new Error("Test refusal"));
+        messages.push({
+          body: body.replace(/=\r?\n/g, ""),
+          to: session.envelope.rcptTo.map((r) => r.address),
+        });
+        cb();
+      });
+    },
+  });
+  await new Promise<void>((resolve, reject) => {
+    smtp.once("error", reject);
+    smtp.listen(25316, "127.0.0.1", resolve);
+  });
+  const courier = createServer((req, res) => {
+    res.setHeader("Content-Type", "application/json");
+    if (req.url === "/api/auth/login")
+      return res.end(
+        JSON.stringify({ accessToken: "test-only", customerId: "demo" }),
+      );
+    if (
+      req.headers.authorization !== "Bearer test-only" ||
+      !req.url?.startsWith("/api/deliveries")
+    ) {
+      res.writeHead(400);
+      res.end();
+      return;
+    }
+    res.end(
+      JSON.stringify({
+        id: "sample-1",
+        trackingNumber: "TEST-01",
+        status: req.method === "POST" ? "Submitted" : "InTransit",
+        priority: "Standard",
+        serviceLevel: "Routine",
+      }),
+    );
+  });
+  await new Promise<void>((resolve) =>
+    courier.listen(25317, "127.0.0.1", resolve),
+  );
+  const db = new PrismaClient();
+  const email = "workflow-operator@example.invalid",
+    password = randomUUID();
+  const org = await db.organization.create({ data: { name: "Workflow QA" } });
+  const api = page.request;
+  async function call(
+    path: string,
+    method = "GET",
+    data?: object,
+    status?: number,
+  ) {
+    const response = await api.fetch("/api/v1/" + path, { method, data });
+    expect(response.status(), method + " " + path.split("/")[0]).toBe(
+      status ?? (method === "POST" ? 201 : 200),
+    );
+    return (await response.json()).data;
+  }
+  try {
+    const firm = await db.firm.create({
+      data: {
+        name: "Example & Partners",
+        email: "firm@example.invalid",
+        organizationId: org.id,
+        termsAcceptedByEmail: email,
+        trialEndsAt: new Date(Date.now() + 864000000),
+      },
+    });
+    const firmId = firm.id;
+    const actor = await db.user.create({
+      data: {
+        email,
+        name: "Example Lawyer",
+        role: "ADMIN",
+        firmId,
+        organizationId: org.id,
+        hashedPassword: await hash(password, 10),
+      },
+    });
+    await page.goto("/login");
+    await page.locator("#email").fill(email);
+    await page.locator("#password").fill(password);
+    await page.getByRole("button", { name: "Sign In" }).click();
+    await expect(page.locator(".case-ring")).toBeVisible({ timeout: 12000 });
+    await test.step("Profile, firm and team", async () => {
+      await call("me", "PATCH", { name: "Test Lawyer" });
+      expect((await call("me")).name).toBe("Test Lawyer");
+      await call("firm", "PATCH", {
+        phone: "555-0101",
+        aiAutoCreateMatter: true,
+      });
+      expect((await call("firm")).phone).toBe("555-0101");
+      await call("firm/users");
+      await call("subscription");
+      for (const option of ["checkout", "portal"]) {
+        expect(
+          (await call("subscription/" + option, "POST", {}, 200)).notConfigured,
+        ).toBe(true);
+      }
+      await call("ai-employee/board");
+    });
+    await test.step("Create and convert a lead once", async () => {
+      const { lead } = await call("leads", "POST", {
+        name: "Fictional Prospect",
+        email: "prospect@example.invalid",
+        caseType: "CIVIL",
+        description: "Review a sample lease",
+      });
+      const intakePath = "intake/" + lead.id;
+      await call(intakePath, "PATCH", {
+        action: "assign",
+        assignedToId: actor.id,
+      });
+      await call(intakePath, "PATCH", {
+        action: "note",
+        note: "Synthetic review",
+      });
+      await call(intakePath, "PATCH", {
+        action: "status",
+        toStatus: "QUALIFIED",
+      });
+      const conversions = await Promise.all(
+        [1, 2].map(() =>
+          api.post("/api/v1/leads/" + lead.id + "/convert", { data: {} }),
+        ),
+      );
+      expect(conversions.map((r) => r.status()).sort()).toEqual([201, 409]);
+      expect((await call(intakePath)).lead.intakeStatus).toBe("CONVERTED");
+      expect(
+        await db.client.count({
+          where: { firmId, name: "Fictional Prospect" },
+        }),
+      ).toBe(1);
+      await call("leads/" + lead.id + "/convert", "POST", {}, 409);
+      await call("intake");
+      await call("leads");
+    });
+    const recipient = "client@example.invalid";
+    const client = await call("clients", "POST", {
+      name: "Sample <Client>",
+      email: recipient,
+    });
+    await call("clients/" + client.id, "PUT", {
+      name: client.name,
+      email: recipient,
+      phone: "555-0111",
+    });
+    expect((await call("clients/" + client.id)).phone).toBe("555-0111");
+    const matter = await call("cases", "POST", {
+      title: "Test lease",
+      clientId: client.id,
+      caseType: "CIVIL",
+      responsibleAttorneyId: actor.id,
+    });
+    const caseId = matter.id,
+      c = "cases/" + caseId;
+    await test.step("Matter, assignment, deadlines, tasks and dashboard", async () => {
+      await call(c, "PATCH", { status: "ACTIVE", notes: "Private case notes" });
+      expect((await call(c)).status).toBe("ACTIVE");
+      await call(
+        "deadlines",
+        "POST",
+        { caseId, title: "Hearing", dueDate: "not-a-date" },
+        400,
+      );
+      await call(
+        "deadlines",
+        "POST",
+        { caseId: "unknown", title: "Review", dueDate: "2030-04-01" },
+        404,
+      );
+      const due = await call("deadlines", "POST", {
+        caseId,
+        title: "File response",
+        dueDate: "2030-04-02",
+      });
+      expect(due.dueDate).toContain("2030-04-02");
+      const task = await call(c + "/tasks", "POST", {
+        title: "Review draft",
+        assigneeId: actor.id,
+      });
+      await call("tasks/" + task.id, "PATCH", { status: "DONE" });
+      expect(
+        (await call(c + "/tasks")).some(
+          (t: { status: string }) => t.status === "DONE",
+        ),
+      ).toBe(true);
+      await call("tasks/" + task.id, "DELETE");
+      await call("overview");
+      await call("clients/" + client.id + "/overview");
+    });
+    await test.step("File versions, download and synthetic signature", async () => {
+      const upload = async (url: string, body: string) => {
+        const r = await api.post("/api/v1/" + url, {
+          multipart: {
+            caseId,
+            clientId: client.id,
+            file: {
+              name: "sample.txt",
+              mimeType: "text/plain",
+              buffer: Buffer.from(body),
+            },
+          },
+        });
+        expect(r.status()).toBe(201);
+        return (await r.json()).data;
+      };
+      const doc = await upload("documents", "Example only. No legal effect.");
+      const path = "documents/" + doc.id;
+      const version = await upload(
+        path + "/versions",
+        "Updated example. No legal effect.",
+      );
+      const download = await api.get(
+        "/api/v1/" + path + "/versions/" + version.id + "/download",
+      );
+      expect(await download.text()).toBe("Updated example. No legal effect.");
+      const sig = await call(path + "/signature-request", "POST", {
+        signerName: "Sample Signer",
+      });
+      const sign = "/api/public/sign/" + sig.token;
+      expect((await request.get(sign)).ok()).toBeTruthy();
+      const data = { signatureData: "Sample Signer", consent: true };
+      const signatures = await Promise.all(
+        [1, 2].map(() => request.post(sign, { data })),
+      );
+      expect(signatures.map((r) => r.status()).sort()).toEqual([200, 409]);
+      expect((await request.post(sign, { data })).status()).toBe(409);
+    });
+    await test.step("Two-way portal messaging, PIN and revocation", async () => {
+      const { portalUrl } = await call(c + "/portal", "POST", {}, 200);
+      const path =
+        "/api/public/portal/" + new URL(portalUrl).pathname.split("/").pop();
+      await call(c + "/portal/messages", "POST", { message: "Sample update" });
+      expect(await (await request.get(path)).text()).toContain("Sample update");
+      expect(
+        (
+          await (
+            await request.post(path, { data: { message: "Test reply" } })
+          ).json()
+        ).data.sent,
+      ).toBe(true);
+      expect(JSON.stringify(await call(c + "/portal/messages"))).toContain(
+        "Test reply",
+      );
+      await call(c + "/portal", "PATCH", { pin: "4582" });
+      expect((await (await request.get(path)).json()).data.requiresPin).toBe(
+        true,
+      );
+      expect(
+        await (
+          await request.get(path, { headers: { "x-portal-pin": "4582" } })
+        ).text(),
+      ).toContain("Test reply");
+      await call(c + "/portal", "DELETE");
+      expect(await (await request.get(path)).text()).not.toContain(
+        "Test reply",
+      );
+    });
+    await test.step("Time billing, no double billing and payment", async () => {
+      await call(c + "/time", "POST", {
+        description: "Review",
+        hours: 1.5,
+        rate: 200,
+      });
+      expect((await call(c + "/time")).totals.unbilledAmount).toBe(300);
+      const timed = await call(c + "/invoice", "POST", { dueInDays: 14 });
+      expect(timed.totalAmount).toBe(300);
+      await call(c + "/invoice", "POST", {}, 409);
+      await call("billing/" + timed.id, "PATCH", { paymentStatus: "PAID" });
+      expect(Number((await call("billing/" + timed.id)).paidAmount)).toBe(300);
+    });
+    const manual = {
+      caseId,
+      clientId: client.id,
+      dueDate: "2030-04-02T00:00:00.000Z",
+      lineItems: [{ description: "Review <draft>", rate: 100, quantity: 2 }],
+      notes: "Internal only",
+    };
+    const rows = Array.from({ length: 201 }, (_, i) => i);
+    await db.client.createMany({
+      data: rows.map((i) => ({ firmId, name: "Example " + i })),
+    });
+    await db.case.createMany({
+      data: rows.map((i) => ({
+        firmId,
+        clientId: client.id,
+        title: "Fixture " + i,
+        caseNumber: "QA-" + i,
+      })),
+    });
+    await page.goto("/billing/new");
+    await page.locator("main select").nth(0).selectOption(client.id);
+    await page.locator("main select").nth(1).selectOption(caseId);
+    await page.locator('main input[type="date"]').fill("2030-04-02");
+    await page.getByLabel("Description for line 1").fill("Review <draft>");
+    await page.getByLabel("Quantity for line 1").fill("2");
+    await page.getByLabel("Rate for line 1").fill("100");
+    await page.locator("main textarea").fill("Internal only");
+    await page.getByRole("button", { name: "Create Invoice" }).click();
+    await expect(page.locator("#invoice")).toBeVisible();
+    const inv = await call(
+      "billing/" + new URL(page.url()).pathname.split("/").pop(),
+    );
+    expect(Number(inv.totalAmount)).toBe(200);
+    const path = "billing/" + inv.id + "/email";
+    const data = { recipient, updatedAt: inv.updatedAt };
+    await test.step("Recipient confirmation, failure, retry, SMTP delivery and repeat prevention", async () => {
+      expect((await request.post("/api/v1/" + path, { data })).status()).toBe(
+        401,
+      );
+      await call(
+        path,
+        "POST",
+        { ...data, recipient: "other@example.invalid" },
+        409,
+      );
+      await call(
+        path,
+        "POST",
+        { ...data, updatedAt: "2020-01-01T00:00:00.000Z" },
+        409,
+      );
+      await page.goto("/billing/" + inv.id);
+      await page.setViewportSize({ width: 320, height: 830 });
+      const emailButton = page.getByRole("button", {
+        name: "Email invoice",
+        exact: true,
+      });
+      await emailButton.click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toContainText(recipient);
+      expect(await dialog.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(
+        true,
+      );
+      await dialog.getByText("Cancel").click();
+      expect(messages).toHaveLength(0);
+      await emailButton.click();
+      reject = true;
+      await dialog.getByText("Send invoice").click();
+      await expect(dialog.getByRole("alert")).toBeVisible();
+      expect(messages).toHaveLength(0);
+      reject = false;
+      await dialog.getByText("Send invoice").click();
+      await expect(dialog).toBeHidden();
+      expect(messages).toHaveLength(1);
+      const mail = messages[0];
+      expect(mail.to).toEqual([recipient]);
+      expect(mail.body).toContain(inv.invoiceNumber);
+      expect(mail.body).toContain("200.00");
+      expect(mail.body).toContain("Review &lt;draft&gt;");
+      expect(mail.body).not.toContain("Internal only");
+      expect(mail.body).not.toContain("Private case notes");
+      await call(path, "POST", data, 409);
+      expect(messages).toHaveLength(1);
+      expect((await call("billing/" + inv.id)).paymentStatus).toBe(
+        inv.paymentStatus,
+      );
+      expect(
+        await db.auditLog.count({
+          where: { firmId, entityId: inv.id, action: "invoice.email.accepted" },
+        }),
+      ).toBe(1);
+    });
+    await test.step("Concurrent sends, void invoices and client email changes", async () => {
+      const another = await call("billing", "POST", manual);
+      const url = "/api/v1/billing/" + another.id + "/email";
+      const payload = { recipient, updatedAt: another.updatedAt };
+      const responses = await Promise.all(
+        [1, 2].map(() => api.post(url, { data: payload })),
+      );
+      expect(responses.map((r) => r.status()).sort()).toEqual([200, 409]);
+      expect(messages).toHaveLength(2);
+      const voided = await call("billing/" + another.id, "PATCH", {
+        paymentStatus: "VOID",
+      });
+      await call(
+        "billing/" + another.id,
+        "PATCH",
+        { paymentStatus: "PAID" },
+        409,
+      );
+      expect(
+        (
+          await api.post(url, {
+            data: { recipient, updatedAt: voided.updatedAt },
+          })
+        ).status(),
+      ).toBe(409);
+      await db.client.update({
+        where: { id: client.id },
+        data: { email: null },
+      });
+      await call(path, "POST", data, 422);
+      await page.reload();
+      await page
+        .getByRole("button", { name: "Email invoice", exact: true })
+        .click();
+      await expect(
+        page.getByRole("link", { name: "Edit client" }),
+      ).toBeVisible();
+      expect(messages).toHaveLength(2);
+    });
+    await test.step("Invite a teammate, change role and remove", async () => {
+      const invited = await call("firm/users", "POST", {
+        name: "Case Assistant",
+        role: "ASSOCIATE",
+        email: randomUUID() + "@example.invalid",
+      });
+      expect(invited.inviteSent).toBe(true);
+      const token = messages
+        .at(-1)
+        ?.body.replace(/=3D/g, "=")
+        .match(/reset-password\?token=([0-9a-f]{64})/)?.[1];
+      expect(!!token).toBe(true);
+      await call(
+        "auth/reset-password",
+        "POST",
+        { token, password: randomUUID() },
+        200,
+      );
+      expect(
+        (await db.user.findUniqueOrThrow({ where: { id: invited.id } }))
+          .invitationPending,
+      ).toBe(false);
+      await call("firm/users/" + invited.id, "PATCH", { role: "PARALEGAL" });
+      await call("firm/users/" + invited.id, "DELETE");
+      await call("auth/mfa");
+      const setup = await call("auth/mfa", "POST", { action: "setup" }, 200);
+      expect((await call("auth/mfa")).mfaEnabled).toBe(false);
+      const mfaCode = hotp(setup.secret, Math.floor(Date.now() / 30000));
+      const enabled = await call(
+        "auth/mfa",
+        "POST",
+        { action: "enable", token: mfaCode },
+        200,
+      );
+      expect(enabled.backupCodes).toHaveLength(10);
+      await call("auth/mfa", "POST", { action: "setup" }, 409);
+      expect((await call("auth/mfa")).mfaEnabled).toBe(true);
+      await call(
+        "auth/mfa",
+        "POST",
+        { action: "disable", token: enabled.backupCodes[0] },
+        200,
+      );
+      expect((await call("auth/mfa")).mfaEnabled).toBe(false);
+    });
+    await test.step("Import, deadline calculation and calendar rotation", async () => {
+      const batch = await call(
+        "cases/import",
+        "POST",
+        {
+          rows: [
+            { matterName: "Imported matter", clientName: "Example Importer" },
+            { matterName: "Missing client" },
+          ],
+        },
+        200,
+      );
+      expect(batch.counts.imported).toBe(1);
+      expect(batch.counts.skipped).toBe(1);
+      const result = await call(
+        "deadlines/calculate",
+        "POST",
+        { triggerDate: "2030-04-01", days: 1, basis: "calendar" },
+        200,
+      );
+      expect(result.dueDate).toBe("2030-04-02");
+      const feed = await call("firm/calendar-feed", "POST", {}, 200);
+      const ics = new URL(feed.url).pathname;
+      expect(await (await request.get(ics)).text()).toContain(
+        "BEGIN:VCALENDAR",
+      );
+      await call("firm/calendar-feed?rotate=1", "POST", {}, 200);
+      expect((await request.get(ics)).ok()).toBe(false);
+    });
+    await test.step("Disconnected integration states and exports", async () => {
+      await call(c + "/deliveries", "POST", {}, 400);
+      for (const feature of ["chat", "draft", "summarize"]) {
+        const res = await api.post("/api/v1/ai/" + feature, {
+          data: { caseId },
+        });
+        expect((await res.json()).notConfigured, feature).toBe(true);
+      }
+      for (const url of [
+        "clients/" + client.id + "/export",
+        "audit-logs/export",
+        "firm/export",
+      ]) {
+        const r = await api.get("/api/v1/" + url);
+        expect(r.ok(), url).toBe(true);
+        expect((await r.body()).length).toBeGreaterThan(10);
+      }
+    });
+    await test.step("Mock courier dispatch, tracking and disconnect", async () => {
+      const pickup = {
+        line1: "100 Test Street",
+        city: "Demo",
+        state: "TX",
+        postalCode: "75001",
+      };
+      await call(
+        "firm/delivery-connection",
+        "POST",
+        { email: "sender@example.invalid", password: "demo", pickup },
+        200,
+      );
+      const job = await call(c + "/deliveries", "POST", {
+        recipientName: "Sample Office",
+        dropoff: pickup,
+      });
+      expect(job.trackingNumber).toBe("TEST-01");
+      expect(
+        (await call("deliveries/" + job.id + "/refresh", "POST", {}, 200))
+          .status,
+      ).toBe("InTransit");
+      await call("firm/delivery-connection", "DELETE");
+    });
+    await test.step("Operator dashboard, access requests and firm records", async () => {
+      for (const path of ["/api/admin/firms", "/api/admin/access-requests"])
+        expect((await api.get(path)).status(), path).toBe(200);
+      for (const action of ["decline", "approve"]) {
+        const email = randomUUID() + "@example.invalid";
+        const data = {
+          email,
+          name: "Example Operator",
+          firmName: "Example Practice",
+          acceptedTerms: true,
+          policyVersion: POLICY_VERSION,
+        };
+        expect(
+          (await request.post("/api/public/access-request", { data })).ok(),
+        ).toBe(true);
+        const row = await db.accessRequest.findFirstOrThrow({
+          where: { email },
+        });
+        try {
+          const url = "/api/admin/access-requests/" + row.id;
+          const decisions = await Promise.all(
+            [1, 2].map(() => api.patch(url, { data: { action } })),
+          );
+          expect(decisions.map((r) => r.status()).sort()).toEqual([200, 409]);
+          const result = (await decisions.find((r) => r.ok())!.json()).data;
+          if (action === "approve") {
+            expect(result.inviteSent).toBe(true);
+            expect(
+              (await db.user.findUniqueOrThrow({ where: { email } })).firmId,
+            ).toBe(result.firmId);
+          } else expect(result.status).toBe("DECLINED");
+        } finally {
+          const reviewed = await db.accessRequest.delete({
+            where: { id: row.id },
+          });
+          if (reviewed.firmId) {
+            const child = await db.firm.findUniqueOrThrow({
+              where: { id: reviewed.firmId },
+            });
+            await db.auditLog.deleteMany({ where: { firmId: child.id } });
+            await db.organization.delete({
+              where: { id: child.organizationId },
+            });
+          }
+        }
+      }
+      await page.goto("/admin");
+      await expect(
+        page.getByRole("button", { name: "Access Requests" }),
+      ).toBeVisible();
+      await page.getByRole("button", { name: "Access Requests" }).click();
+      await page.getByRole("button", { name: "Firms", exact: true }).click();
+    });
+    await call("audit-logs");
+    await call("deliveries");
+    await db.user.update({
+      where: { id: actor.id },
+      data: { role: "PARALEGAL" },
+    });
+    await call(path, "POST", data, 403);
+    await call("billing/" + inv.id, "PATCH", { paymentStatus: "PAID" }, 403);
+    await call("firm", "PATCH", { name: "Should not change" }, 403);
+  } finally {
+    courier.close();
+    await new Promise<void>((resolve) => smtp.close(resolve));
+    await db.auditLog.deleteMany({
+      where: {
+        firmId: {
+          in: (
+            await db.firm.findMany({
+              where: { organizationId: org.id },
+              select: { id: true },
+            })
+          ).map((f) => f.id),
+        },
+      },
+    });
+    await db.organization.delete({ where: { id: org.id } });
+    await db.$disconnect();
+  }
+});

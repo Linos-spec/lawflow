@@ -1,3 +1,4 @@
+import { validFirmLinks } from "@/lib/firm-links";
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getOrgFirmIds, unauthorizedResponse } from "@/lib/auth-guard";
@@ -22,6 +23,7 @@ export async function PATCH(
   try { input = updateCaseSchema.parse(await request.json()); }
   catch { return errorResponse("Validation failed", 400); }
 
+  if (!(await validFirmLinks(ctx.firmId, input))) return errorResponse("Select a client or team member from this firm.", 400);
   const updated = await prisma.case.update({ where: { id: caseId }, data: normalizeCaseInput(input) });
 
   // Audit assignment changes specifically (matters for malpractice accountability).

@@ -49,9 +49,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const nowIso = new Date().toISOString();
   const trail = Array.isArray(sr.auditTrail) ? sr.auditTrail : [];
 
-  await prisma.$transaction([
-    prisma.signatureRequest.update({
-      where: { id: sr.id },
+  const signed = await prisma.$transaction(async tx=>{
+    const claim=await tx.signatureRequest.updateMany({
+      where: { id: sr.id, status:"PENDING", OR:[{expiresAt:null},{expiresAt:{gt:new Date()}}] },
       data: {
         status: "SIGNED",
         signatureData: input.signatureData,
@@ -62,9 +62,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         signerUserAgent: ua,
         auditTrail: [...trail, { event: "signed", at: nowIso, ip, ua, name: input.signatureData }],
       },
-    }),
-    prisma.document.update({ where: { id: sr.documentId }, data: { signatureStatus: "SIGNED" } }),
-  ]);
+    });
+    if(!claim.count)return false;
+    await tx.document.update({ where: { id: sr.documentId }, data: { signatureStatus: "SIGNED" } });
+    return true;
+  });
+  if(!signed)return errorResponse("Signing request is no longer pending",409);
 
   return successResponse({ signed: true, signedAt: nowIso });
 }

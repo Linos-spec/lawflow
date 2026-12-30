@@ -32,14 +32,14 @@ export async function instantiateWorkflow(input: {
   steps: WorkflowStep[];
   openDate?: Date;
   defaultAssigneeId?: string | null;
-}): Promise<number> {
+}, db: Pick<typeof prisma,"task"> = prisma): Promise<number> {
   const base = input.openDate?.getTime() ?? Date.now();
   const instanceId = `wf_${input.caseId}_${base}`;
   // WAIT steps are timers only; everything else becomes a task.
   const actionable = input.steps.filter((s) => s.type !== "WAIT");
   if (!actionable.length) return 0;
 
-  await prisma.task.createMany({
+  await db.task.createMany({
     data: actionable.map((s, i) => ({
       firmId: input.firmId,
       caseId: input.caseId,

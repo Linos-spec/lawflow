@@ -11,6 +11,13 @@ export async function GET(request: NextRequest) {
   if (!ctx || !ctx.firmId) return unauthorizedResponse();
 
   const searchParams = request.nextUrl.searchParams;
+  if (searchParams.get("options") === "1") {
+    return successResponse(await prisma.client.findMany({
+      where: { firmId: ctx.firmId },
+      select: { id: true, name: true, clientType: true },
+      orderBy: { name: "asc" },
+    }));
+  }
   const page = parseInt(searchParams.get("page") || "1");
   const limit = parseInt(searchParams.get("limit") || "20");
   const search = searchParams.get("search") || "";

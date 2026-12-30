@@ -1,3 +1,4 @@
+import { aiConfigured } from "./ai-rest";
 import { generateObject } from "ai";
 import { aiModel } from "@/lib/ai";
 import { leadQualificationSchema, type LeadQualification } from "@/lib/validators/ai.schema";
@@ -15,6 +16,7 @@ export async function qualifyLead(input: {
   adverseParties?: string[];
   answers?: Record<string, unknown> | null;
 }): Promise<LeadQualification | null> {
+  if (!aiConfigured()) return null;
   const context = `
 INBOUND LEAD:
 - Name: ${input.name}
@@ -48,8 +50,8 @@ Be practical and honest:
       prompt: context,
     });
     return object;
-  } catch (err) {
-    console.error("Lead qualification failed:", err);
+  } catch {
+    console.error("Lead qualification failed");
     return null;
   }
 }

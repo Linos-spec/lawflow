@@ -63,10 +63,12 @@
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
+    "@types/smtp-server": "^3.5.13",
     "@types/yazl": "^3.3.1",
     "eslint": "^9.0.0",
     "eslint-config-next": "^15.3.0",
     "prisma": "^6.6.0",
+    "smtp-server": "^3.23.5",
     "tailwindcss": "^4.0.0",
     "tsx": "^4.23.18",
     "typescript": "^5.8.0"

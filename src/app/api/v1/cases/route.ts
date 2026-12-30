@@ -1,3 +1,5 @@
+import { allocateCaseNumber } from "@/lib/case-number";
+import { validFirmLinks } from "@/lib/firm-links";
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getOrgFirmIds, unauthorizedResponse } from "@/lib/auth-guard";
@@ -11,6 +13,13 @@ export async function GET(request: NextRequest) {
   if (!ctx || !ctx.firmId) return unauthorizedResponse();
 
   const searchParams = request.nextUrl.searchParams;
+  if (searchParams.get("options") === "1") {
+    return successResponse(await prisma.case.findMany({
+      where: { firmId: ctx.firmId },
+      select: { id: true, title: true, clientId: true, caseNumber: true },
+      orderBy: { title: "asc" },
+    }));
+  }
   const page = parseInt(searchParams.get("page") || "1");
   const limit = parseInt(searchParams.get("limit") || "50");
   const search = searchParams.get("search") || "";
@@ -65,24 +74,27 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const validated = createCaseSchema.parse(body);
 
+  if (!(await validFirmLinks(ctx.firmId, validated))) return errorResponse("Select a client or team member from this firm.", 400);
     // Use the firm's internal number if provided; otherwise auto-generate.
     const override = validated.caseNumber?.trim();
-    const count = await prisma.case.count({ where: { firmId: ctx.firmId } });
-    const caseNumber = override || `LF-${new Date().getFullYear()}-${String(count + 1).padStart(3, "0")}`;
-
-    const newCase = await prisma.case.create({
-      data: { ...normalizeCaseInput(validated), caseNumber, firmId: ctx.firmId },
+    const firmId=ctx.firmId;
+    const newCase=await prisma.$transaction(async tx=>{
+    const caseNumber=override||await allocateCaseNumber(tx,firmId,"manual");
+    return tx.case.create({
+      data: { ...normalizeCaseInput(validated), caseNumber, firmId },
       include: {
         client: { select: { id: true, name: true } },
       },
     });
 
+    });
     await logAudit({ firmId: ctx.firmId, userId: ctx.userId, action: "case.create", entity: "Case", entityId: newCase.id, entityLabel: `${newCase.caseNumber} · ${newCase.title}` });
     return successResponse(newCase, 201);
   } catch (error) {
     if (error instanceof Error && error.name === "ZodError") {
       return errorResponse("Validation failed", 400);
     }
+    if(error && typeof error==="object" && "code" in error && error.code==="P2002")return errorResponse("That case number is already in use.",409);
     console.error("Create case error:", error);
     return errorResponse("Internal server error", 500);
   }

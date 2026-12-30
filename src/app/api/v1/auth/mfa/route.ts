@@ -40,7 +40,8 @@ export async function POST(req: NextRequest) {
 
   if (action === "setup") {
     const secret = generateSecret();
-    await prisma.user.update({ where: { id: user.id }, data: { mfaSecret: secret, mfaEnabled: false } });
+    const started = await prisma.user.updateMany({ where: { id: user.id, mfaEnabled: false }, data: { mfaSecret: secret } });
+    if (!started.count) return errorResponse("Two-factor authentication is already enabled.", 409);
     const uri = keyUri(user.email, secret);
     const qrDataUrl = await QRCode.toDataURL(uri, { margin: 1, width: 220 });
     return successResponse({ secret, otpauthUri: uri, qrDataUrl });
@@ -51,7 +52,8 @@ export async function POST(req: NextRequest) {
     const code = (body.token || "").trim();
     if (!verifyTotp(code, user.mfaSecret)) return errorResponse("That code didn't match. Check your authenticator app and try again.", 400);
     const { plain, hashed } = generateBackupCodes(10);
-    await prisma.user.update({ where: { id: user.id }, data: { mfaEnabled: true, mfaBackupCodes: hashed } });
+    const activated = await prisma.user.updateMany({ where: { id: user.id, mfaEnabled:false, mfaSecret:user.mfaSecret }, data: { mfaEnabled: true, mfaBackupCodes: hashed } });
+    if (!activated.count) return errorResponse("Setup changed. Refresh your security settings.", 409);
     await logAudit({ firmId: ctx.firmId || "", userId: user.id, action: "user.mfa_enable", category: "auth", entity: "User", entityId: user.id, entityLabel: user.email, details: "Two-factor authentication enabled" });
     return successResponse({ enabled: true, backupCodes: plain });
   }

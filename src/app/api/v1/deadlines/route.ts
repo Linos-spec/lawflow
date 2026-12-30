@@ -105,6 +105,8 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const validated = createDeadlineSchema.parse(body);
 
+    const matter = await prisma.case.findFirst({ where: { id: validated.caseId, firmId: ctx.firmId }, select: { id: true } });
+    if (!matter) return errorResponse("Matter not found", 404);
     const deadline = await prisma.deadline.create({
       data: {
         title: validated.title,

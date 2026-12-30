@@ -24,7 +24,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (reqRow.status !== "PENDING") return errorResponse(`This request was already ${reqRow.status.toLowerCase()}.`, 409);
 
   if (body.action === "decline") {
-    await prisma.accessRequest.update({ where: { id }, data: { status: "DECLINED", reviewedAt: new Date(), reviewedBy: admin } });
+    const declined = await prisma.accessRequest.updateMany({ where: { id, status: "PENDING" }, data: { status: "DECLINED", reviewedAt: new Date(), reviewedBy: admin } });
+    if (!declined.count) return errorResponse("This request was already reviewed.", 409);
     return successResponse({ status: "DECLINED" });
   }
 
@@ -36,7 +37,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
     // Provision org + firm + admin user (mirrors the old open-signup path, now gated).
     const randomPw = await hash(crypto.randomBytes(24).toString("hex"), 12);
-    const { firm, user } = await prisma.$transaction(async (tx) => {
+    const provisioned = await prisma.$transaction(async (tx) => {
+      const claimed = await tx.accessRequest.updateMany({
+        where: { id, status: "PENDING" },
+        data: { status: "APPROVED", reviewedAt: new Date(), reviewedBy: admin },
+      });
+      if (!claimed.count) return null;
       const organization = await tx.organization.create({ data: { name: reqRow.firmName } });
       const firm = await tx.firm.create({
         data: {
@@ -51,9 +57,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       const user = await tx.user.create({
         data: { invitationPending:true, name: reqRow.name, email, hashedPassword: randomPw, role: "ADMIN", organizationId: organization.id, firmId: firm.id },
       });
-      await tx.accessRequest.update({ where: { id }, data: { status: "APPROVED", reviewedAt: new Date(), reviewedBy: admin, firmId: firm.id } });
+      await tx.accessRequest.update({ where: { id }, data: { firmId: firm.id } });
       return { firm, user };
     });
+
+    if (!provisioned) return errorResponse("This request was already reviewed.", 409);
+    const { firm, user } = provisioned;
 
     // Email the new admin a set-password invite.
     const raw = await mintSetPasswordToken(user.id, 7);

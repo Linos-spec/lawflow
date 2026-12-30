@@ -49,7 +49,7 @@ export default function NewInvoicePage() {
   ]);
 
   useEffect(() => {
-    fetch("/api/v1/clients?limit=200")
+    fetch("/api/v1/clients?options=1")
       .then((res) => res.json())
       .then((json) => {
         if (json.success && json.data) {
@@ -59,7 +59,7 @@ export default function NewInvoicePage() {
       .catch(() => toast.error("Failed to load clients"))
       .finally(() => setLoadingClients(false));
 
-    fetch("/api/v1/cases?limit=200")
+    fetch("/api/v1/cases?options=1")
       .then((res) => res.json())
       .then((json) => {
         if (json.success && json.data) {
@@ -130,7 +130,8 @@ export default function NewInvoicePage() {
         throw new Error(err?.error || "Failed to create invoice");
       }
       toast.success("Invoice created successfully");
-      router.push("/billing");
+      const created = await res.json();
+      router.push(`/billing/${created.data.id}`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to create invoice.");
     } finally {

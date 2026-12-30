@@ -1,3 +1,4 @@
+import { validFirmLinks } from "@/lib/firm-links";
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getOrgFirmIds, unauthorizedResponse } from "@/lib/auth-guard";
@@ -33,6 +34,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   }
 
   // Approval gate: completing a task that requires approval records the approver.
+  if (!(await validFirmLinks(ctx.firmId, input))) return errorResponse("Select a client or team member from this firm.", 400);
   const data: Record<string, unknown> = { ...input };
   if (input.status === "DONE" && existing.requiresApproval && !existing.approvedAt) {
     data.approvedById = ctx.userId;

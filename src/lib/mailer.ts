@@ -13,11 +13,17 @@ import nodemailer, { type Transporter } from "nodemailer";
  */
 
 export function mailerConfigured(): boolean {
-  return !!(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+  return !!(
+    process.env.SMTP_HOST &&
+    process.env.SMTP_USER &&
+    process.env.SMTP_PASS
+  );
 }
 
 function fromAddress(): string {
-  return process.env.EMAIL_FROM || process.env.SMTP_USER || "no-reply@linoscore.com";
+  return (
+    process.env.EMAIL_FROM || process.env.SMTP_USER || "no-reply@linoscore.com"
+  );
 }
 
 let _transport: Transporter | null = null;
@@ -27,22 +33,39 @@ function transport(): Transporter {
       host: process.env.SMTP_HOST,
       port: Number(process.env.SMTP_PORT || 587),
       secure: process.env.SMTP_SECURE === "true", // true for 465, false for 587/STARTTLS
+      requireTLS: process.env.SMTP_HOST !== "127.0.0.1",
+      connectionTimeout: 12000,
+      greetingTimeout: 12000,
+      socketTimeout: 25000,
       auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
     });
   }
   return _transport;
 }
 
-export async function sendEmail(msg: { to: string; subject: string; html: string; text: string }): Promise<{ delivered: boolean }> {
+export async function sendEmail(msg: {
+  to: string;
+  replyTo?: string;
+  subject: string;
+  html: string;
+  text: string;
+}): Promise<{ delivered: boolean }> {
   if (!mailerConfigured()) {
     console.warn("SMTP is not configured. Email delivery skipped.");
     return { delivered: false };
   }
   try {
-    await transport().sendMail({ from: fromAddress(), to: msg.to, subject: msg.subject, text: msg.text, html: msg.html });
-    return { delivered: true };
-  } catch (err) {
-    console.error("sendEmail failed:", err);
+    const info = await transport().sendMail({
+      replyTo: msg.replyTo,
+      from: fromAddress(),
+      to: msg.to,
+      subject: msg.subject,
+      text: msg.text,
+      html: msg.html,
+    });
+    return { delivered: info.accepted.length > 0 };
+  } catch {
+    console.error("SMTP submission failed");
     return { delivered: false };
   }
 }

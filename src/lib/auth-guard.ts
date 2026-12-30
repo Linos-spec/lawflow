@@ -1,3 +1,4 @@
+import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { NextResponse } from "next/server";
 
@@ -6,7 +7,18 @@ export async function getAuthSession() {
   if (!session?.user) {
     return null;
   }
-  return session;
+  // A still-valid session must respect membership and role changes immediately.
+  const current = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { role: true, firmId: true, organizationId: true, email: true },
+  });
+  if (
+    !current ||
+    current.firmId !== session.user.firmId ||
+    current.organizationId !== session.user.organizationId
+  )
+    return null;
+  return { ...session, user: { ...session.user, ...current } };
 }
 
 export async function getOrgFirmIds() {

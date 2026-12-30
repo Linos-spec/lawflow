@@ -48,7 +48,7 @@ export default function NewDeadlinePage() {
   }, []);
 
   useEffect(() => {
-    fetch("/api/v1/cases?limit=200")
+    fetch("/api/v1/cases?options=1")
       .then((res) => res.json())
       .then((json) => {
         if (json.success && json.data) {

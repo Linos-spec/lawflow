@@ -794,3 +794,29 @@
     gap: 4px;
   }
 }
+
+.invoice-email {
+  margin: auto;
+  border: 1px solid var(--border-default);
+  border-radius: 14px;
+  padding: 22px;
+  color: var(--navy);
+  background: white;
+  width: min(460px, calc(100vw - 32px));
+  overflow-wrap: anywhere;
+  box-shadow: 0 15px 55px #10264029;
+}
+.invoice-email::backdrop {
+  background: #10264085;
+}
+.invoice-email h2 {
+  font-weight: 700;
+  font-size: 1.2rem;
+}
+.invoice-email p {
+  margin: 14px 0;
+  line-height: 1.6;
+}
+.invoice-email [role="alert"] {
+  color: var(--danger);
+}

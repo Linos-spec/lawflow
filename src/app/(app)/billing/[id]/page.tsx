@@ -2,6 +2,9 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { useParams } from "next/navigation";
+import { InvoiceEmail } from "@/components/invoice-email";
+import { can } from "@/lib/rbac";
+import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { ArrowLeft, Printer, Check, Loader2, FileText } from "lucide-react";
 import { toast } from "sonner";
@@ -10,9 +13,9 @@ import { formatCurrency, formatDate } from "@/lib/utils";
 
 interface LineItem { id: string; description: string; quantity: number; rate: number; amount: number; }
 interface Invoice {
-  id: string; invoiceNumber: string; totalAmount: number; paidAmount: number; paymentStatus: string;
+  id: string; updatedAt: string; invoiceNumber: string; totalAmount: number; paidAmount: number; paymentStatus: string;
   issueDate: string | null; dueDate: string | null; notes: string | null;
-  client: { name: string; email: string | null; address: string | null; company: string | null } | null;
+  client: { id: string; name: string; email: string | null; address: string | null; company: string | null } | null;
   case: { title: string; caseNumber: string } | null;
   lineItems: LineItem[];
 }
@@ -25,6 +28,7 @@ const statusStyle: Record<string, { bg: string; text: string }> = {
 function label(s: string) { return s.charAt(0) + s.slice(1).toLowerCase(); }
 
 export default function InvoiceDetailPage() {
+  const { data: session } = useSession();
   const { id } = useParams<{ id: string }>();
 
   const { firm } = useFirm();
@@ -71,7 +75,8 @@ export default function InvoiceDetailPage() {
       <div className="no-print" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem", flexWrap: "wrap", gap: "0.5rem" }}>
         <Link href="/billing" style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--text-muted)", textDecoration: "none", fontSize: "0.9rem" }}><ArrowLeft style={{ width: 18, height: 18 }} /> Back to Billing</Link>
         <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-          {inv.paymentStatus !== "PAID" && <button onClick={() => setStatus("PAID")} disabled={busy} className="lf-btn lf-btn-outline" style={{ padding: "0.5rem 0.9rem" }}><Check style={{ width: 15, height: 15 }} /> Mark paid</button>}
+          <InvoiceEmail key={inv.id} invoice={inv} balance={balance} disabled={busy}/>
+          {can(session?.user.role, "billing.manage") && inv.paymentStatus !== "PAID" && inv.paymentStatus !== "VOID" && <button onClick={() => setStatus("PAID")} disabled={busy} className="lf-btn lf-btn-outline" style={{ padding: "0.5rem 0.9rem" }}><Check style={{ width: 15, height: 15 }} /> Mark paid</button>}
           <button onClick={() => window.print()} className="lf-btn lf-btn-gold" style={{ padding: "0.5rem 0.9rem" }}><Printer style={{ width: 15, height: 15 }} /> Print / Save PDF</button>
         </div>
       </div>
@@ -140,9 +145,6 @@ export default function InvoiceDetailPage() {
         {inv.notes && <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)", marginTop: "1.5rem", borderTop: "1px solid var(--border-light)", paddingTop: "0.75rem" }}>{inv.notes}</p>}
       </div>
 
-      <p className="no-print" style={{ textAlign: "center", fontSize: "0.78rem", color: "var(--text-muted)", marginTop: "1rem" }}>
-        Emailing invoices to clients requires a connected mail provider — for now, use Print / Save PDF to send it yourself.
-      </p>
     </div>
   );
 }

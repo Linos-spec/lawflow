@@ -22,8 +22,7 @@ export async function POST(
 
   try {
     const result = await orchestrateConversion(leadId, ctx.firmId);
-    const r = result as { case?: { id?: string; caseNumber?: string; title?: string } };
-    await logAudit({ firmId: ctx.firmId, userId: ctx.userId, action: "lead.convert", category: "data", entity: "Lead", entityId: leadId, entityLabel: r.case?.title || r.case?.caseNumber || "New matter", details: "Lead converted to a client + matter" });
+    await logAudit({ firmId: ctx.firmId, userId: ctx.userId, action: "lead.convert", category: "data", entity: "Lead", entityId: leadId, entityLabel: result.matter?.title || result.matter?.caseNumber || "New matter", details: "Lead converted to a client + matter" });
     return successResponse(result, 201);
   } catch (err) {
     if (err && typeof err === "object" && "code" in err && "message" in err) {

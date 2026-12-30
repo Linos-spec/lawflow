@@ -1,0 +1,136 @@
+import { z } from "zod";
+import {
+  getOrgFirmIds,
+  unauthorizedResponse,
+  forbiddenResponse,
+} from "@/lib/auth-guard";
+import { prisma } from "@/lib/prisma";
+import { errorResponse, successResponse } from "@/lib/api/response";
+import { entitledOr402 } from "@/lib/entitlement";
+import { can } from "@/lib/rbac";
+import { invoiceMessage } from "@/lib/invoice-email";
+import { mailerConfigured, sendEmail } from "@/lib/mailer";
+
+const address = z.string().trim().email().max(254);
+const confirmation = z
+  .object({ recipient: address, updatedAt: z.string().datetime() })
+  .strict();
+
+export async function POST(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const ctx = await getOrgFirmIds();
+  if (!ctx?.firmId) return unauthorizedResponse();
+  const { firmId, userId } = ctx;
+  const user = await prisma.user.findFirst({
+    where: { id: userId, firmId },
+    select: { role: true, name: true },
+  });
+  if (!user || !can(user.role, "billing.manage")) return forbiddenResponse();
+  const block = await entitledOr402(firmId);
+  if (block) return block;
+  if (!req.headers.get("content-type")?.startsWith("application/json"))
+    return errorResponse("Expected JSON", 415);
+  const body = confirmation.safeParse(await req.json().catch(() => null));
+  if (!body.success)
+    return errorResponse("Confirm the saved client email and invoice first.");
+  const { id } = await params;
+  // Serialize dispatch reservations, without holding a DB transaction during SMTP.
+  const result = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "BillingRecord" WHERE id = ${id} AND "firmId" = ${firmId} FOR UPDATE`;
+    const inv = await tx.billingRecord.findFirst({
+      where: { id, firmId, client: { firmId }, case: { firmId } },
+      include: {
+        lineItems: true,
+        firm: { select: { name: true, email: true } },
+        client: { select: { email: true, name: true } },
+        case: { select: { clientId: true } },
+      },
+    });
+    if (!inv) return { error: "Invoice not found", status: 404 };
+    if (inv.paymentStatus === "VOID")
+      return { error: "A void invoice cannot be sent.", status: 409 };
+    const to = address.safeParse(inv.client.email);
+    if (!to.success)
+      return {
+        error: "Add a valid email to the client record first.",
+        status: 422,
+      };
+    if (
+      inv.case.clientId !== inv.clientId ||
+      to.data !== body.data.recipient ||
+      inv.updatedAt.toISOString() !== body.data.updatedAt
+    )
+      return {
+        error: "Invoice or client changed. Reload and review before sending.",
+        status: 409,
+      };
+    if (!mailerConfigured())
+      return {
+        error: "Outgoing email is not configured. Use Print / Save PDF.",
+        status: 503,
+      };
+    const recent = await tx.auditLog.findFirst({
+      where: {
+        firmId,
+        entity: "Invoice",
+        entityId: id,
+        OR: [
+          {
+            action: "invoice.email.pending",
+            createdAt: { gte: new Date(Date.now() - 300000) },
+          },
+          {
+            action: "invoice.email.accepted",
+            createdAt: { gte: new Date(Date.now() - 60000) },
+          },
+        ],
+      },
+    });
+    if (recent)
+      return {
+        error:
+          "This invoice is being sent or was just sent. Check the audit log before resending.",
+        status: 409,
+      };
+    const entry = await tx.auditLog.create({
+      data: {
+        firmId,
+        userId,
+        actorName: user.name,
+        entity: "Invoice",
+        entityId: id,
+        entityLabel: inv.invoiceNumber,
+        action: "invoice.email.pending",
+      },
+    });
+    const reply = address.safeParse(inv.firm.email);
+    return {
+      entry,
+      mail: {
+        ...invoiceMessage(inv),
+        to: to.data,
+        replyTo: reply.success ? reply.data : undefined,
+      },
+    };
+  });
+  if (!result.mail) return errorResponse(result.error, result.status);
+  const { delivered } = await sendEmail(result.mail);
+  const action = delivered ? "invoice.email.accepted" : "invoice.email.failed";
+  await prisma.auditLog
+    .update({ where: { id: result.entry.id }, data: { action } })
+    .catch(() =>
+      console.error(
+        "Invoice email audit update failed",
+        result.entry.id,
+        action,
+      ),
+    );
+  if (!delivered)
+    return errorResponse(
+      "Email acceptance could not be confirmed. Check delivery before retrying.",
+      502,
+    );
+  return successResponse({ accepted: true });
+}

@@ -1,3 +1,4 @@
+import { validFirmLinks } from "@/lib/firm-links";
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getOrgFirmIds, unauthorizedResponse } from "@/lib/auth-guard";
@@ -44,6 +45,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return errorResponse("A task title is required", 400);
   }
 
+  if (!(await validFirmLinks(ctx.firmId, input))) return errorResponse("Select a client or team member from this firm.", 400);
   const task = await prisma.task.create({
     data: {
       firmId: ctx.firmId,

@@ -70,7 +70,7 @@ export default function NewCaseWizard() {
       const raw = localStorage.getItem(DRAFT_KEY);
       if (raw) { setForm({ ...EMPTY, ...JSON.parse(raw) }); restored.current = true; }
     } catch { /* ignore */ }
-    fetch("/api/v1/clients?limit=200").then((r) => r.json()).then((j) => { if (j.success) setClients(j.data); }).catch(() => {});
+    fetch("/api/v1/clients?options=1").then((r) => r.json()).then((j) => { if (j.success) setClients(j.data); }).catch(() => {});
     fetch("/api/v1/firm/users").then((r) => r.json()).then((j) => { if (j.success) setUsers(j.data); }).catch(() => {});
   }, []);
   useEffect(() => { if (restored.current) { toast("Draft restored"); restored.current = false; } }, []);

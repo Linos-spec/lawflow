@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getOrgFirmIds, unauthorizedResponse } from "@/lib/auth-guard";
+import { can } from "@/lib/rbac";
+import { forbiddenResponse, getOrgFirmIds, unauthorizedResponse } from "@/lib/auth-guard";
 import { successResponse, errorResponse } from "@/lib/api/response";
 import { logAudit } from "@/lib/audit";
 
@@ -28,9 +29,11 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (!ctx || !ctx.firmId) return unauthorizedResponse();
   const { id } = await params;
 
-  const existing = await prisma.billingRecord.findFirst({ where: { id, firmId: ctx.firmId }, select: { id: true, invoiceNumber: true, totalAmount: true } });
+  if (!can(ctx.role, "billing.manage")) return forbiddenResponse();
+  const existing = await prisma.billingRecord.findFirst({ where: { id, firmId: ctx.firmId }, select: { id: true, invoiceNumber: true, totalAmount: true, paymentStatus: true, updatedAt: true } });
   if (!existing) return errorResponse("Invoice not found", 404);
 
+  if (existing.paymentStatus === "VOID") return errorResponse("Void invoices cannot be changed", 409);
   const body = await request.json().catch(() => ({}));
   const status = body.paymentStatus as string | undefined;
   const allowed = ["UNPAID", "PARTIAL", "PAID", "OUTSTANDING", "OVERDUE", "VOID"];
@@ -40,7 +43,11 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (status === "PAID") data.paidAmount = Number(existing.totalAmount);
   if (status === "UNPAID") data.paidAmount = 0;
 
-  const updated = await prisma.billingRecord.update({ where: { id }, data: data as never });
+  const [updated] = await prisma.billingRecord.updateManyAndReturn({
+    where: { id, firmId: ctx.firmId, updatedAt: existing.updatedAt },
+    data: data as never,
+  });
+  if (!updated) return errorResponse("Invoice changed. Refresh and try again.", 409);
   await logAudit({ firmId: ctx.firmId, userId: ctx.userId, action: "invoice.update", entity: "Invoice", entityId: id, entityLabel: existing.invoiceNumber, details: `Status → ${status.toLowerCase()}` });
   return successResponse(updated);
 }

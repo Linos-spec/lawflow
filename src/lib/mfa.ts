@@ -36,7 +36,7 @@ export function generateSecret(): string {
   return base32Encode(randomBytes(20)); // 160-bit
 }
 
-function hotp(secret: string, counter: number): string {
+export function hotp(secret: string, counter: number): string {
   const key = base32Decode(secret);
   const buf = Buffer.alloc(8);
   buf.writeBigUInt64BE(BigInt(counter));
