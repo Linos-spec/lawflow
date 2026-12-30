@@ -13,7 +13,7 @@ export async function GET() {
 
   const firm = await prisma.firm.findUnique({
     where: { id: ctx.firmId },
-    select: { trialEndsAt: true, subscriptionStatus: true, stripeSubscriptionId: true },
+    select: { closureRequestedAt:true, trialEndsAt: true, subscriptionStatus: true, stripeSubscriptionId: true },
   });
   const seats = await seatCount(ctx.firmId);
 
@@ -25,8 +25,9 @@ export async function GET() {
   return successResponse({
     configured: stripeConfigured(),
     status: ent.status,                       // trialing | trial_expired | active | past_due | canceled | none
-    locked: ent.locked,                       // true → access blocked until they subscribe
-    hasSubscription: !!firm?.stripeSubscriptionId,
+    closureRequestedAt: firm?.closureRequestedAt,
+    locked: !!firm?.closureRequestedAt || ent.locked,                       // true → access blocked until they subscribe
+    hasSubscription: !!firm?.stripeSubscriptionId && !["canceled","incomplete_expired"].includes(firm.subscriptionStatus || ""),
     trialEndsAt: firm?.trialEndsAt ? firm.trialEndsAt.toISOString() : null,
     trialDaysLeft,
     seats,

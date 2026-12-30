@@ -29,7 +29,7 @@ export function stripe(): Stripe {
 
 /** Count current seats (firm users). */
 export async function seatCount(firmId: string): Promise<number> {
-  return prisma.user.count({ where: { firmId } });
+  return prisma.user.count({ where: { firmId, invitationPending:false } });
 }
 
 /** Ensure the firm has a Stripe customer; returns the customer id. */
@@ -64,9 +64,9 @@ export async function syncSeatQuantity(firmId: string): Promise<void> {
   if (firm.subscriptionStatus && ["canceled", "incomplete_expired"].includes(firm.subscriptionStatus)) return;
 
   try {
-    const seats = await seatCount(firmId);
+    const seats = Math.max(1, await seatCount(firmId));
     const sub = await stripe().subscriptions.retrieve(firm.stripeSubscriptionId);
-    const item = sub.items.data[0];
+    const item = sub.items.data.find(i => i.price.id === SEAT_PRICE_ID);
     if (!item) return;
     if (item.quantity !== seats) {
       await stripe().subscriptions.update(firm.stripeSubscriptionId, {

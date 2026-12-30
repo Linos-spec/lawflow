@@ -21,7 +21,7 @@ import {
 import { toast } from "sonner";
 import { formatDate } from "@/lib/utils";
 import { track } from "@/lib/analytics";
-import { CASE_STATUS_LABELS, CASE_TYPE_LABELS } from "@/lib/constants";
+import { CASE_STATUS_LABELS } from "@/lib/constants";
 
 interface NextDeadline { dueDate: string; title: string; status: string }
 interface CaseRecord {

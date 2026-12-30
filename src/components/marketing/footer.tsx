@@ -239,17 +239,7 @@ export function MarketingFooter() {
           }}
         >
           <span>Designed with care for the legal profession.</span>
-          <div className="flex items-center gap-1.5">
-            <div
-              className="rounded-full"
-              style={{
-                width: 6,
-                height: 6,
-                background: "var(--success)",
-              }}
-            />
-            <span>All systems operational</span>
-          </div>
+
         </div>
       </div>
     </footer>

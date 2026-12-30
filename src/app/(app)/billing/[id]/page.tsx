@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Printer, Check, Loader2, FileText } from "lucide-react";
 import { toast } from "sonner";
@@ -26,7 +26,7 @@ function label(s: string) { return s.charAt(0) + s.slice(1).toLowerCase(); }
 
 export default function InvoiceDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const router = useRouter();
+
   const { firm } = useFirm();
   const [inv, setInv] = useState<Invoice | null>(null);
   const [loading, setLoading] = useState(true);

@@ -33,9 +33,10 @@ export function computeEntitlement(firm: {
 export async function firmEntitlement(firmId: string): Promise<Entitlement> {
   const firm = await prisma.firm.findUnique({
     where: { id: firmId },
-    select: { trialEndsAt: true, subscriptionStatus: true },
+    select: { closureRequestedAt:true,trialEndsAt: true, subscriptionStatus: true },
   });
   if (!firm) return { entitled: false, status: "none", locked: true };
+  if (firm.closureRequestedAt) return { entitled:false,status:"closing",locked:true };
   return computeEntitlement(firm);
 }
 

@@ -43,3 +43,17 @@ databases:
   - name: db-lawflow
     engine: PG
     production: false
+
+jobs:
+  - name: migrate
+    kind: PRE_DEPLOY
+    dockerfile_path: Dockerfile
+    github:
+      repo: Linos-spec/lawflow
+      branch: main
+      deploy_on_push: false
+    run_command: node ./node_modules/prisma/build/index.js migrate deploy
+    envs:
+      - key: DATABASE_URL
+        scope: RUN_TIME
+        value: "${db-lawflow.DATABASE_URL}"

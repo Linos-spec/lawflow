@@ -14,6 +14,9 @@ export async function POST(req: NextRequest) {
   if (ctx.role !== "ADMIN") return errorResponse("Only an admin can manage billing.", 403);
   if (!stripeConfigured()) return successResponse({ notConfigured: true }); // 200 flag, not 5xx
 
+  const state = await prisma.firm.findUniqueOrThrow({where:{id:ctx.firmId},select:{closureRequestedAt:true,subscriptionStatus:true}});
+  if(state.closureRequestedAt) return errorResponse("Closure requested. Contact support to reopen.",409);
+  if(state.subscriptionStatus && !["canceled","incomplete_expired"].includes(state.subscriptionStatus)) return errorResponse("Manage your current subscription in the billing portal.",409);
   const customer = await ensureCustomer(ctx.firmId);
   const seats = await seatCount(ctx.firmId);
   const origin = publicBaseUrl(req);

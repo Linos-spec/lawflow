@@ -2,6 +2,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { POLICIES, POLICY_ORDER, POLICY_EFFECTIVE_DATE, POLICY_ENTITY, POLICY_ENTITY_LOCATION } from "@/lib/policies";
 
+export async function generateMetadata({params}:{params:Promise<{slug:string}>}) {
+  const {slug}=await params;
+  const policy=POLICIES[slug];
+  if (!policy) notFound();
+  return {title:policy.title+" | Linoscore Legal",description:"Read the "+policy.title+" for Linoscore Legal.",alternates:{canonical:"/legal/"+slug}};
+}
+
 export function generateStaticParams() {
   return POLICY_ORDER.map((slug) => ({ slug }));
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useRef, useEffect, useState, useCallback } from "react";
 import { Timer, Plus, Loader2, Trash2, X, FileText } from "lucide-react";
 import { toast } from "sonner";
 
@@ -27,14 +27,17 @@ export function TimeEntries({ caseId, defaultRate, onInvoiced }: { caseId: strin
   }, [caseId]);
   useEffect(() => { load(); }, [load]);
 
+  const invoiceKey = useRef("");
   const createInvoice = async () => {
     if (invoicing) return;
     if (!confirm("Create an invoice from all unbilled billable time on this matter? Those entries will be marked billed.")) return;
+    invoiceKey.current ||= crypto.randomUUID();
     setInvoicing(true);
     try {
-      const res = await fetch(`/api/v1/cases/${caseId}/invoice`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      const res = await fetch(`/api/v1/cases/${caseId}/invoice`, { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": invoiceKey.current }, body: "{}" });
       const j = await res.json().catch(() => ({}));
       if (!res.ok || !j.success) { toast.error(j.error || "Couldn't create invoice"); return; }
+      invoiceKey.current = "";
       toast.success(`Invoice ${j.data.invoiceNumber} created — ${money(j.data.totalAmount)}`);
       await load();
       onInvoiced?.();

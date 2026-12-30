@@ -249,6 +249,7 @@ model Organization {
 }
 
 model User {
+  invitationPending Boolean @default(false)
   id             String   @id @default(cuid())
   name           String
   email          String   @unique
@@ -282,6 +283,9 @@ model User {
 
 /** A prospect's request to join (gated signup). The operator approves in /admin. */
 model AccessRequest {
+  policyVersion String?
+  acceptedAt DateTime?
+  notifiedAt DateTime?
   id         String   @id @default(cuid())
   name       String
   email      String
@@ -312,6 +316,9 @@ model PasswordResetToken {
 }
 
 model Firm {
+  invoiceCounter Int @default(0)
+  exportedAt DateTime?
+  closureRequestedAt DateTime?
   id        String   @id @default(cuid())
   name      String
   address   String?
@@ -319,8 +326,8 @@ model Firm {
   email     String?
   website   String?
   // Public identifier used for the unauthenticated intake link (/intake/[publicId]).
-  // DB-level default so `prisma db push` backfills existing rows (no migration files here).
-  publicId  String   @unique @default(dbgenerated("gen_random_uuid()::text"))
+  // Keep the default in the database for all writers.
+  publicId  String   @unique @default(dbgenerated("(gen_random_uuid())::text"))
   // iCal feed token (nullable; generated on demand) for calendar subscription.
   calendarToken String? @unique
   // Opt-in "AI Employee" mode — a firm admin enables the AI pipeline workspace.
@@ -675,6 +682,8 @@ model Deadline {
 }
 
 model BillingRecord {
+  requestId String?
+  @@unique([firmId, requestId])
   id            String        @id @default(cuid())
   invoiceNumber String
   billingType   BillingType   @default(HOURLY)
@@ -706,6 +715,7 @@ model BillingRecord {
 }
 
 model BillingLineItem {
+  timeEntryId String? @unique
   id          String  @id @default(cuid())
   description String
   quantity    Decimal @db.Decimal(10, 2)

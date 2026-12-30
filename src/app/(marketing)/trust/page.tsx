@@ -2,6 +2,7 @@ import Link from "next/link";
 import { POLICY_ENTITY, POLICY_ENTITY_LOCATION } from "@/lib/policies";
 
 export const metadata = {
+  alternates:{canonical:"/trust"},
   title: "Trust & Security — Linoscore Legal",
   description: "How Linoscore Legal protects privileged client data: architecture, tenant isolation, access controls, encryption, backups, AI-data handling, subprocessors, retention, and incident response.",
 };
@@ -90,16 +91,16 @@ export default function TrustPage() {
         </Section>
 
         <Section id="retention" title="Backups, retention & deletion">
-          <p>The managed database takes automated daily backups with point-in-time recovery over a rolling <b>7-day</b> window, used only for disaster recovery.</p>
-          <p>When you delete a record, or a client&apos;s data via the in-app export/erase tools, it is removed from the live system promptly and ages out of backups within the backup window (about 7 days), after which it is permanently unrecoverable. On account closure we provide a full export and then delete your firm&apos;s data on the same timeline.</p>
+          <p>Contact us for the current backup schedule, recovery window and restoration process.</p>
+          <p>When you delete a record, or a client&apos;s data via the in-app export/erase tools, it is removed from the live system promptly and ages out of backups according to the configured recovery window. Account closure is separate. After billing ends, verify your archive and request closure. A 60-day retrieval window precedes deletion, subject to required retention. Backup expiry follows removal from the live system.</p>
         </Section>
 
         <Section id="audit" title="Audit logging">
-          <p>An immutable, firm-scoped audit log records who did what and when — record creation and deletion, data exports, permission and role changes, and billing changes. Firm admins can inspect it in Settings, and export it for their own records.</p>
+          <p>A firm-scoped activity log records who did what and when — record creation and deletion, data exports, permission and role changes, and billing changes. Firm admins can inspect it in Settings, and export it for their own records.</p>
         </Section>
 
         <Section id="portability" title="Your data is portable — no lock-in">
-          <p>Firm admins can export client and matter data at any time from within the app, and request a full account export on closure. You are never locked in.</p>
+          <p>Firm admins can export client and matter data at any time from within the app, and download a ZIP of records and document versions before requesting closure.</p>
         </Section>
 
         <Section id="incident" title="Incident response">

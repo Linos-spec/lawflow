@@ -17,7 +17,7 @@ interface Summary {
 }
 interface AccessReq {
   id: string; name: string; email: string; firmName: string; phone: string | null; message: string | null;
-  status: string; createdAt: string; reviewedAt: string | null; reviewedBy: string | null; firmId: string | null;
+  notifiedAt:string|null; status: string; createdAt: string; reviewedAt: string | null; reviewedBy: string | null; firmId: string | null;
 }
 
 const money = (n: number) => `$${n.toLocaleString("en-US")}`;
@@ -249,7 +249,7 @@ export default function AdminPage() {
                         </div>
                         {r.message && <p style={{ fontSize: "0.82rem", color: "var(--text-secondary)", marginTop: 6, lineHeight: 1.5, whiteSpace: "pre-wrap" }}>{r.message}</p>}
                         <div style={{ fontSize: "0.72rem", color: "var(--text-muted)", marginTop: 6 }}>
-                          Requested {fmtDate(r.createdAt)}{r.reviewedBy ? ` · ${r.status.toLowerCase()} by ${r.reviewedBy}` : ""}
+                          {pending && !r.notifiedAt && <strong>Notification pending · </strong>}Requested {fmtDate(r.createdAt)}{r.reviewedBy ? ` · ${r.status.toLowerCase()} by ${r.reviewedBy}` : ""}
                         </div>
                       </div>
                       {pending && (

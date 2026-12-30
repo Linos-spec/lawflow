@@ -55,7 +55,7 @@ export function AuditLogViewer() {
         </a>
       </div>
       <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)", marginBottom: "1rem" }}>
-        Immutable record of activity across your firm — who did what, and when. Read-only.
+        Recorded activity across your firm — who did what, and when. Read-only.
       </p>
 
       <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", marginBottom: "1rem", flexWrap: "wrap" }}>

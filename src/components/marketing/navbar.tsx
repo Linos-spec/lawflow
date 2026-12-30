@@ -6,6 +6,7 @@ import { Scale, Menu, X, ChevronDown, ArrowRight } from "lucide-react";
 import { PRACTICE_AREAS, FIRM_SIZES, ROLES, type Segment } from "@/lib/solutions";
 
 const navLinks = [
+  { label: "Trust", href: "/trust" },
   { label: "Features", href: "/features" },
   { label: "Pricing", href: "/pricing" },
 ];
@@ -15,6 +16,17 @@ export function MarketingNavbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [solOpen, setSolOpen] = useState(false);
   const solTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const menu = useRef<HTMLButtonElement>(null);
+  const solutions = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const escape = (event:KeyboardEvent) => {
+      if(event.key !== "Escape") return;
+      if(mobileOpen) { setMobileOpen(false); menu.current?.focus(); }
+      if(solOpen) { setSolOpen(false); solutions.current?.focus(); }
+    };
+    document.addEventListener("keydown",escape);
+    return () => document.removeEventListener("keydown",escape);
+  },[mobileOpen,solOpen]);
   const openSol = () => { if (solTimer.current) clearTimeout(solTimer.current); setSolOpen(true); };
   const closeSol = () => { solTimer.current = setTimeout(() => setSolOpen(false), 140); };
 
@@ -90,7 +102,7 @@ export function MarketingNavbar() {
             type="button"
             onMouseEnter={openSol}
             onMouseLeave={closeSol}
-            onClick={() => setSolOpen((o) => !o)}
+            ref={solutions} aria-expanded={solOpen} onClick={openSol}
             className="text-sm font-medium transition-colors duration-200"
             style={{ display: "inline-flex", alignItems: "center", gap: 4, background: "none", border: "none", cursor: "pointer", fontFamily: "var(--font-body)", color: scrolled ? "var(--text-secondary)" : "rgba(255,255,255,0.85)", letterSpacing: "0.01em" }}
           >
@@ -157,6 +169,7 @@ export function MarketingNavbar() {
         <button
           className="md:hidden flex items-center justify-center"
           onClick={() => setMobileOpen(!mobileOpen)}
+          ref={menu} aria-expanded={mobileOpen} aria-controls="mobile-nav"
           aria-label={mobileOpen ? "Close menu" : "Open menu"}
           style={{
             width: 40,
@@ -207,9 +220,9 @@ export function MarketingNavbar() {
 
       {/* Mobile menu panel */}
       <div
-        className="md:hidden overflow-hidden transition-all duration-300 ease-in-out"
+        id="mobile-nav" hidden={!mobileOpen} className="md:hidden overflow-hidden transition-all duration-300 ease-in-out"
         style={{
-          maxHeight: mobileOpen ? 380 : 0,
+          maxHeight: "calc(100dvh - 72px)", overflowY:"auto",
           opacity: mobileOpen ? 1 : 0,
           background: scrolled ? "rgba(255, 255, 255, 0.98)" : "rgba(15, 27, 51, 0.95)",
           backdropFilter: "blur(16px)",

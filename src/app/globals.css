@@ -1,5 +1,6 @@
-@import "tailwindcss";
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+@import "tailwindcss";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -203,7 +204,7 @@
 .lf-btn-primary:hover { background: var(--brand-dark); }
 .lf-btn-gold {
   background: var(--gold);
-  color: #fff;
+  color: #0f172a;
 }
 .lf-btn-gold:hover { background: var(--gold-light); }
 .lf-btn-outline {
@@ -930,6 +931,22 @@
 @media (max-width: 640px) {
   .lf-sales-fab { padding: 0; width: 54px; height: 54px; justify-content: center; }
   .lf-sales-fab-label { display: none; }
-  .lf-sales-panel { bottom: 12px; right: 12px; height: calc(100vh - 24px); }
+  .lf-sales-panel { bottom: 12px; right: 12px; height: calc(100dvh - 24px); }
 }
 @media (prefers-reduced-motion: reduce) { .lf-sales-panel { animation: none; } .lf-sales-fab { transition: none; } }
+.intake-sample {
+  scroll-margin-top: 100px;
+  max-width: 640px;
+  margin: auto;
+  padding: clamp(20px, 4vw, 36px);
+  border-radius: 20px;
+  background: white;
+  color: #0f172a;
+  text-align: left;
+  box-shadow: 0 20px 48px #0f172a35;
+}
+@media (max-width: 640px) {
+  .intake-sample { margin-right: 44px; }
+  .intake-sample .lf-btn { white-space: normal; }
+  .lf-sales-fab { right: 6px; bottom: max(12px,env(safe-area-inset-bottom)); }
+}

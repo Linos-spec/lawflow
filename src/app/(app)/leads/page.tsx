@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Plus, Copy, Check, X, Sparkles, Download, Mail, Link2, Clock } from "lucide-react";
+import { Loader2, Plus, Copy, Check, X, Sparkles, Download, Mail, Link2 } from "lucide-react";
 import { toast } from "sonner";
 import { CASE_TYPE_LABELS } from "@/lib/constants";
 import { conflictBadge, SOURCE_LABELS, STAGE_LABELS } from "@/lib/lead-badges";

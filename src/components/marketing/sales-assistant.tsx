@@ -36,6 +36,9 @@ const ROOT_MENU: Chip[] = [
 ];
 
 export function SalesAssistant() {
+  const launcher = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const restore = useRef(false);
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Msg[]>([GREETING]);
   const [menu, setMenu] = useState<Chip[]>(ROOT_MENU);
@@ -44,6 +47,11 @@ export function SalesAssistant() {
   const threadRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight, behavior: "smooth" }); }, [messages, busy, open]);
+
+  useEffect(()=>{
+    if(open) { restore.current = true; closeButton.current?.focus(); }
+    else if(restore.current) launcher.current?.focus();
+  },[open]);
 
   const send = async (text: string) => {
     const content = text.trim();
@@ -77,7 +85,7 @@ export function SalesAssistant() {
 
   if (!open) {
     return (
-      <button onClick={() => setOpen(true)} aria-label="Chat with Wilson, the Linoscore Legal assistant" className="lf-sales-fab">
+      <button ref={launcher} onClick={() => setOpen(true)} aria-label="Chat with Wilson, the Linoscore Legal assistant" className="lf-sales-fab">
         <Bot style={{ width: 22, height: 22 }} />
         <span className="lf-sales-fab-label">Ask Wilson</span>
       </button>
@@ -85,7 +93,7 @@ export function SalesAssistant() {
   }
 
   return (
-    <div className="lf-sales-panel" role="dialog" aria-label="Linoscore Legal assistant">
+    <div onKeyDown={e=>{if(e.key==="Escape") setOpen(false);}} className="lf-sales-panel" role="dialog" aria-label="Linoscore Legal assistant">
       {/* Header */}
       <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "0.9rem 1rem", borderBottom: "1px solid var(--border-light)" }}>
         <div style={{ width: 38, height: 38, borderRadius: "50%", background: "var(--gold)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
@@ -97,7 +105,7 @@ export function SalesAssistant() {
             <span style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--success)", flexShrink: 0 }} aria-hidden /> Online · Linoscore Legal AI assistant
           </div>
         </div>
-        <button onClick={() => setOpen(false)} aria-label="Close" className="lf-icon-btn"><X style={{ width: 18, height: 18 }} /></button>
+        <button ref={closeButton} onClick={() => setOpen(false)} aria-label="Close" className="lf-icon-btn"><X style={{ width: 18, height: 18 }} /></button>
       </div>
 
       {/* Thread */}

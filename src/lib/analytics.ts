@@ -9,6 +9,7 @@
  */
 
 export type AnalyticsEvent =
+  | "sample_step" | "access_requested"
   | "cases_empty_state_viewed"
   | "case_create_started"
   | "case_create_completed"
@@ -37,7 +38,6 @@ export function track(event: AnalyticsEvent, props: Record<string, Primitive> = 
     if (Array.isArray(w.dataLayer)) w.dataLayer.push(payload);
     if (w.analytics?.track) w.analytics.track(event, props);
     if (process.env.NODE_ENV !== "production") {
-      // eslint-disable-next-line no-console
       console.debug("[analytics]", event, props);
     }
   } catch {

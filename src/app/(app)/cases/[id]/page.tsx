@@ -14,7 +14,7 @@ import Link from "next/link";
 import {
   ArrowLeft, Briefcase, CalendarClock, DollarSign, FileText, Clock, AlertCircle,
   Mail, Phone, Building, Loader2, Sparkles, Plus, Upload, CheckSquare, MessageSquare,
-  Users, StickyNote, Activity as ActivityIcon, ListChecks, Scale, Timer, ArrowRight,
+  Users, StickyNote, Activity as ActivityIcon, ListChecks, Timer,
 } from "lucide-react";
 import { toast } from "sonner";
 import { formatCurrency, formatDate } from "@/lib/utils";

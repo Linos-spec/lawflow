@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Plus, Search, Loader2, Sparkles, ShieldAlert, ShieldCheck, ShieldQuestion,
-  CalendarClock, AlertTriangle, ArrowRight, Inbox, ClipboardList, UserCircle2, FileText,
+  CalendarClock, AlertTriangle, ArrowRight, Inbox, ClipboardList, UserCircle2,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";

@@ -1,3 +1,4 @@
+import { lineAmount } from "@/lib/money";
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getOrgFirmIds, unauthorizedResponse } from "@/lib/auth-guard";
@@ -24,7 +25,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ cas
 
   let billableHours = 0, billableAmount = 0, unbilledAmount = 0, totalHours = 0;
   for (const e of entries) {
-    const h = num(e.hours), amt = num(e.hours) * num(e.rate);
+    const h = num(e.hours), amt = lineAmount(num(e.hours),num(e.rate));
     totalHours += h;
     if (e.billable) { billableHours += h; billableAmount += amt; if (!e.billed) unbilledAmount += amt; }
   }
@@ -38,7 +39,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ cas
     },
     entries: entries.map((e) => ({
       id: e.id, description: e.description, hours: num(e.hours), rate: num(e.rate),
-      amount: Math.round(num(e.hours) * num(e.rate) * 100) / 100,
+      amount: lineAmount(num(e.hours),num(e.rate)),
       date: e.date.toISOString(), billable: e.billable, billed: e.billed,
       user: e.user?.name || "—",
     })),

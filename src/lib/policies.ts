@@ -16,7 +16,7 @@ export const POLICY_VERSION = "2026-08-25";
 // up front (rather than "on request"). All process data in the United States.
 export const SUBPROCESSORS: { name: string; purpose: string; location: string }[] = [
   { name: "DigitalOcean, LLC", purpose: "Application hosting, managed database & storage", location: "United States (New York)" },
-  { name: "Anthropic, PBC", purpose: "AI features (Claude) — zero data retention, no model training", location: "United States" },
+  { name: "Anthropic, PBC", purpose: "AI features (Claude) — see the current data processing terms", location: "United States" },
   { name: "OpenAI, L.L.C.", purpose: "Text embeddings for search — no model training on API content", location: "United States" },
 ];
 
@@ -121,7 +121,7 @@ export const POLICIES: Record<string, Policy> = {
         "Role-based access control (Admin, Partner, Associate, Paralegal) governs sensitive actions. Every firm's data is isolated by tenant. Sensitive operations require the appropriate role.",
       ]},
       { heading: "Auditability", body: [
-        "An immutable, firm-scoped audit log records who did what and when — record creation and deletion, data exports, and permission changes — and is available to firm admins.",
+        "A firm-scoped activity log records who did what and when — record creation and deletion, data exports, and permission changes — and is available to firm admins.",
       ]},
       { heading: "Resilience & change management", body: [
         "The platform runs on managed cloud infrastructure with automated backups. Changes are version-controlled and reviewed before release.",

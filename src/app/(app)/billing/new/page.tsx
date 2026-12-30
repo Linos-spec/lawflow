@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { invoiceTotal, lineAmount } from "@/lib/money";
+import { createBillingSchema } from "@/lib/validators/billing.schema";
+import { useRef, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Save, Plus, X } from "lucide-react";
@@ -12,6 +14,7 @@ interface ClientOption {
 }
 
 interface CaseOption {
+  clientId: string;
   id: string;
   title: string;
   caseNumber: string;
@@ -21,6 +24,10 @@ interface LineItem {
   description: string;
   quantity: string;
   rate: string;
+}
+
+function preview(item: LineItem) {
+  return lineAmount(Number(item.quantity) || 0, Number(item.rate) || 0);
 }
 
 export default function NewInvoicePage() {
@@ -59,7 +66,7 @@ export default function NewInvoicePage() {
           setCases(
             json.data.map((c: CaseOption) => ({
               id: c.id,
-              title: c.title,
+              title: c.title, clientId:c.clientId,
               caseNumber: c.caseNumber,
             }))
           );
@@ -84,9 +91,8 @@ export default function NewInvoicePage() {
   const removeLine = (idx: number) =>
     setLineItems((prev) => prev.filter((_, i) => i !== idx));
 
-  const total = lineItems.reduce((sum, item) => {
-    return sum + (parseFloat(item.quantity) || 0) * (parseFloat(item.rate) || 0);
-  }, 0);
+  const total = invoiceTotal(lineItems.map(item => ({amount: preview(item)})));
+  const request = useRef({body:"", key:""});
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -102,29 +108,22 @@ export default function NewInvoicePage() {
       toast.error("Due date is required");
       return;
     }
-    const validLines = lineItems.filter((l) => l.description && l.rate);
-    if (validLines.length === 0) {
-      toast.error("Add at least one line item with description and rate");
+    const parsed = createBillingSchema.safeParse({
+      ...form, dueDate: new Date(form.dueDate).toISOString(),
+      lineItems: lineItems.map(l => ({ description:l.description, quantity:Number(l.quantity), rate:l.rate.trim() ? Number(l.rate) : undefined })),
+    });
+    if (!parsed.success) {
+      toast.error("Each line needs a description, positive quantity and nonnegative rate.");
       return;
     }
+    const body = JSON.stringify(parsed.data);
+    if (request.current.body !== body) request.current = {body,key:crypto.randomUUID()};
     setSaving(true);
     try {
       const res = await fetch("/api/v1/billing", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          clientId: form.clientId,
-          caseId: form.caseId,
-          billingType: form.billingType,
-          dueDate: new Date(form.dueDate).toISOString(),
-          notes: form.notes || undefined,
-          lineItems: validLines.map((l) => ({
-            description: l.description,
-            quantity: parseFloat(l.quantity) || 1,
-            rate: parseFloat(l.rate) || 0,
-            amount: (parseFloat(l.quantity) || 1) * (parseFloat(l.rate) || 0),
-          })),
-        }),
+        headers: { "Content-Type": "application/json", "Idempotency-Key": request.current.key },
+        body,
       });
       if (!res.ok) {
         const err = await res.json().catch(() => null);
@@ -164,7 +163,7 @@ export default function NewInvoicePage() {
             <select
               className="lf-input"
               value={form.clientId}
-              onChange={(e) => update("clientId", e.target.value)}
+              onChange={(e) => setForm({...form, clientId:e.target.value, caseId:""})}
               required
             >
               <option value="">
@@ -194,7 +193,7 @@ export default function NewInvoicePage() {
               <option value="">
                 {loadingCases ? "Loading cases..." : "Select a case"}
               </option>
-              {cases.map((c) => (
+              {cases.filter(c => c.clientId === form.clientId).map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.caseNumber ? `${c.caseNumber} — ${c.title}` : c.title}
                 </option>
@@ -264,8 +263,8 @@ export default function NewInvoicePage() {
                     placeholder="Qty"
                     value={item.quantity}
                     onChange={(e) => updateLine(idx, "quantity", e.target.value)}
-                    min="0"
-                    step="0.5"
+                    min="0.01" required
+                    step="0.01"
                   />
                 </div>
                 <div style={{ width: 120 }}>
@@ -280,7 +279,7 @@ export default function NewInvoicePage() {
                   />
                 </div>
                 <div style={{ width: 90, paddingTop: 8 }} className="text-sm font-semibold text-right">
-                  ${((parseFloat(item.quantity) || 0) * (parseFloat(item.rate) || 0)).toFixed(2)}
+                  ${preview(item).toFixed(2)}
                 </div>
                 {lineItems.length > 1 && (
                   <button

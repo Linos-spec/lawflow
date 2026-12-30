@@ -3,6 +3,7 @@ import { ArrowRight } from "lucide-react";
 import { PRACTICE_AREAS, FIRM_SIZES, ROLES, type Segment } from "@/lib/solutions";
 
 export const metadata = {
+  alternates:{canonical:"/solutions"},
   title: "Solutions — Linoscore Legal",
   description: "Linoscore Legal for your practice area, firm size, and role.",
 };
@@ -34,7 +35,7 @@ export default function SolutionsPage() {
       {/* CTA */}
       <section style={{ background: "var(--bg-base)", padding: "3rem 1.5rem", textAlign: "center", borderTop: "1px solid var(--border-light)" }}>
         <h2 style={{ fontFamily: "var(--font-heading)", fontSize: "1.6rem", fontWeight: 800, color: "var(--navy)" }}>Not sure which fits?</h2>
-        <p style={{ color: "var(--text-secondary)", marginTop: "0.5rem" }}>Tell us about your firm and we&apos;ll set you up — new firms get a 14-day free trial after approval.</p>
+        <p style={{ color: "var(--text-secondary)", marginTop: "0.5rem" }}>Tell us about your firm and we&apos;ll set you up — new firms get a 14-day trial starting at password setup after approval.</p>
         <Link href="/register" className="lf-btn lf-btn-gold" style={{ marginTop: "1.25rem", padding: "0.75rem 1.5rem", textDecoration: "none", display: "inline-flex" }}>
           Request access <ArrowRight style={{ width: 16, height: 16 }} />
         </Link>
@@ -51,7 +52,7 @@ function Section({ id, eyebrow, title, desc, items, cols }: { id: string; eyebro
       <p style={{ color: "var(--text-secondary)", marginTop: 6, maxWidth: 640 }}>{desc}</p>
       <div style={{ display: "grid", gridTemplateColumns: `repeat(auto-fit, minmax(${cols === 3 ? 260 : 300}px, 1fr))`, gap: "0.9rem", marginTop: "1.5rem" }}>
         {items.map((s) => (
-          <Link key={s.slug} href={`/register?for=${s.slug}`} className="lf-card" style={{ textDecoration: "none", padding: "1.1rem", display: "flex", flexDirection: "column", gap: 6, transition: "transform 0.15s ease" }}>
+          <Link key={s.slug} href={id==="practice-areas" ? `/solutions/${s.slug}` : `/register?for=${s.slug}`} className="lf-card" style={{ textDecoration: "none", padding: "1.1rem", display: "flex", flexDirection: "column", gap: 6, transition: "transform 0.15s ease" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
               <span style={{ fontFamily: "var(--font-heading)", fontWeight: 700, color: "var(--navy)", fontSize: "1.02rem" }}>{s.label}</span>
               <ArrowRight style={{ width: 16, height: 16, color: "var(--gold)", flexShrink: 0 }} />

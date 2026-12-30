@@ -18,9 +18,9 @@ What it does:
 - Core practice management: cases/matters, clients, documents, deadlines & calendar, billing & invoicing, and a secure client portal.
 - Works alongside tools like Clio, MyCase, or PracticePanther — a firm can start with intake only, import matters by CSV, and keep their current system. No forced migration.
 
-Pricing: $29 per user/month — an introductory rate, everything included. New firms request access first; once approved, they get a 14-day free trial with no credit card required.
+Pricing: $29 per user/month — an introductory software rate per activated seat. New firms request access first; after approval and initial password setup, they get a 14-day free trial with no credit card required.
 
-Security (firms can read the full Trust Center at /trust): data hosted in the US, encrypted in transit and at rest, tenant isolation, role-based access, two-factor authentication, an immutable audit log, and no use of client data to train AI models. A signed DPA is available on request.
+Security (firms can read the full Trust Center at /trust): data hosted in the US, encrypted in transit and at rest, tenant isolation, role-based access, two-factor authentication, a firm activity log, and no use of client data to train AI models. A signed DPA is available on request.
 
 Professional responsibility: AI output is decision-support only — nothing reaches a client without an attorney's review and approval. Linoscore Legal is software, not a law firm, and does not give legal advice.
 

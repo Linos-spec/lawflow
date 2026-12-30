@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
     where: status ? { status } : undefined,
     orderBy: { createdAt: "desc" },
     take: 200,
-    select: { id: true, name: true, email: true, firmName: true, phone: true, message: true, status: true, createdAt: true, reviewedAt: true, reviewedBy: true, firmId: true },
+    select: { notifiedAt:true,id: true, name: true, email: true, firmName: true, phone: true, message: true, status: true, createdAt: true, reviewedAt: true, reviewedBy: true, firmId: true },
   });
   const pendingCount = await prisma.accessRequest.count({ where: { status: "PENDING" } });
 

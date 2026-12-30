@@ -1,37 +1,26 @@
-import { NextRequest } from "next/server";
-import { prisma } from "@/lib/prisma";
 import { getOrgFirmIds, unauthorizedResponse } from "@/lib/auth-guard";
 import { successResponse, errorResponse } from "@/lib/api/response";
+import { requestClosure } from "@/lib/closure";
 
-export const runtime = "nodejs";
-
-/**
- * Permanently close the firm's account — deletes the organization, which cascades
- * to the firm, all firm-scoped data, and users. Irreversible. Requires an admin
- * and the exact firm name typed as confirmation. (Export first via /firm/export.)
- */
-export async function POST(req: NextRequest) {
+export async function POST(req: Request) {
   const ctx = await getOrgFirmIds();
-  if (!ctx || !ctx.firmId || !ctx.organizationId) return unauthorizedResponse();
-  if (ctx.role !== "ADMIN") return errorResponse("Only an admin can close the account.", 403);
-
-  let body: { confirm?: string };
-  try { body = await req.json(); } catch { return errorResponse("Invalid request", 400); }
-
-  const firm = await prisma.firm.findUnique({ where: { id: ctx.firmId }, select: { name: true } });
-  if (!firm) return errorResponse("Firm not found", 404);
-
-  const confirm = (body.confirm || "").trim();
-  if (confirm !== firm.name) {
-    return errorResponse(`To confirm, type the firm name exactly: “${firm.name}”.`, 400);
+  if (!ctx?.firmId) return unauthorizedResponse();
+  if (ctx.role !== "ADMIN")
+    return errorResponse("Only an admin can request closure.", 403);
+  const body = await req.json().catch(() => null);
+  if (!body?.confirm || body.verified !== true)
+    return errorResponse("Verify the archive and enter your firm name.", 400);
+  try {
+    const until = await requestClosure(ctx.firmId, ctx.userId, body.confirm);
+    return successResponse({ retrievalUntil: until.toISOString() }, 202);
+  } catch (e) {
+    const message =
+      e instanceof Error &&
+      /^(Enter the exact|Download and verify|Finish cancellation)/.test(
+        e.message,
+      )
+        ? e.message
+        : "Unable to verify closure requirements. Your data has been retained.";
+    return errorResponse(message, 409);
   }
-
-  // Orphan-free: audit logs aren't FK-linked, so clear them first, then delete the
-  // organization (cascades firm → all firm data → users).
-  await prisma.$transaction([
-    prisma.auditLog.deleteMany({ where: { firmId: ctx.firmId } }),
-    prisma.organization.delete({ where: { id: ctx.organizationId } }),
-  ]);
-
-  return successResponse({ closed: true });
 }

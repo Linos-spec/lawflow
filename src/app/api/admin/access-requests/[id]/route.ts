@@ -29,6 +29,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
 
   if (body.action === "approve") {
+    if (!reqRow.acceptedAt || reqRow.policyVersion !== POLICY_VERSION) return errorResponse("Ask the applicant to resubmit under the current terms.", 409);
     const email = reqRow.email.toLowerCase();
     const dupe = await prisma.user.findUnique({ where: { email }, select: { id: true } });
     if (dupe) return errorResponse("A user with this email already exists — can't provision a new firm.", 409);
@@ -41,14 +42,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         data: {
           name: reqRow.firmName,
           organizationId: organization.id,
-          trialEndsAt: new Date(Date.now() + 14 * 86_400_000),
-          termsAcceptedAt: reqRow.createdAt,       // they accepted when requesting
-          termsVersion: POLICY_VERSION,
+          trialEndsAt: null, // activated on password setup
+          termsAcceptedAt: reqRow.acceptedAt,       // they accepted when requesting
+          termsVersion: reqRow.policyVersion,
           termsAcceptedByEmail: email,
         },
       });
       const user = await tx.user.create({
-        data: { name: reqRow.name, email, hashedPassword: randomPw, role: "ADMIN", organizationId: organization.id, firmId: firm.id },
+        data: { invitationPending:true, name: reqRow.name, email, hashedPassword: randomPw, role: "ADMIN", organizationId: organization.id, firmId: firm.id },
       });
       await tx.accessRequest.update({ where: { id }, data: { status: "APPROVED", reviewedAt: new Date(), reviewedBy: admin, firmId: firm.id } });
       return { firm, user };

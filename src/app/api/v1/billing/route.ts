@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getOrgFirmIds, unauthorizedResponse } from "@/lib/auth-guard";
 import { successResponse, errorResponse, paginatedResponse } from "@/lib/api/response";
 import { createBillingSchema } from "@/lib/validators/billing.schema";
-import { logAudit } from "@/lib/audit";
+import { createInvoice, InvoiceError } from "@/lib/invoicing";
 
 export async function GET(request: NextRequest) {
   const ctx = await getOrgFirmIds();
@@ -47,41 +47,14 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const validated = createBillingSchema.parse(body);
 
-    // Generate invoice number
-    const count = await prisma.billingRecord.count({ where: { firmId: ctx.firmId } });
-    const invoiceNumber = `INV-${String(count + 1).padStart(4, "0")}`;
-
-    const totalAmount = validated.lineItems.reduce((sum, li) => sum + li.amount, 0);
-
-    const record = await prisma.billingRecord.create({
-      data: {
-        invoiceNumber,
-        billingType: validated.billingType,
-        totalAmount,
-        clientId: validated.clientId,
-        caseId: validated.caseId,
-        dueDate: new Date(validated.dueDate),
-        notes: validated.notes || null,
-        firmId: ctx.firmId,
-        lineItems: {
-          create: validated.lineItems.map((li) => ({
-            description: li.description,
-            quantity: li.quantity,
-            rate: li.rate,
-            amount: li.amount,
-          })),
-        },
-      },
-      include: {
-        client: { select: { id: true, name: true } },
-        case: { select: { id: true, title: true } },
-        lineItems: true,
-      },
+    const record = await createInvoice({
+      firmId: ctx.firmId, userId: ctx.userId, caseId: validated.caseId,
+      dueDate: new Date(validated.dueDate), notes: validated.notes, manual: validated,
+      requestId: request.headers.get("Idempotency-Key") || undefined,
     });
-
-    await logAudit({ firmId: ctx.firmId, userId: ctx.userId, action: "invoice.create", entity: "Invoice", entityId: record.id, entityLabel: `${record.invoiceNumber} · ${record.client?.name ?? ""}`.trim(), details: `$${totalAmount.toLocaleString()}` });
     return successResponse(record, 201);
   } catch (error) {
+    if (error instanceof InvoiceError) return errorResponse(error.message, 409);
     if (error instanceof Error && error.name === "ZodError") {
       return errorResponse("Validation failed", 400);
     }

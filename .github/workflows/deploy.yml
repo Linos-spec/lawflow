@@ -1,31 +1,37 @@
-name: Deploy to DigitalOcean
-
-# Path-filtered deploy: only rebuilds when code (not docs) changes.
-# Replaces DigitalOcean's built-in deploy-on-push, which cannot ignore paths.
-#
-# ENABLEMENT (both steps required, or this file is inert):
-#   1. Add repo secret DIGITALOCEAN_ACCESS_TOKEN (a DO API token with app write).
-#   2. Set `deploy_on_push: false` in .do/app.yaml and apply the spec, so DO
-#      stops auto-deploying and this workflow becomes the single trigger.
-# Until both are done, DO's own trigger still runs and this workflow does nothing.
-
-on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
-      - ".gitignore"
-      - "LICENSE"
-      - ".github/**"
-
+name: Verify Legal
+# DigitalOcean owns deployments from main. This workflow needs no cloud credentials.
+on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
-  deploy:
+  verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:test@127.0.0.1:5432/postgres
+      LEGAL_TEST_DATABASE: isolated
+      AUTH_SECRET: local-ci-fixtures-never-used-in-production
+      NEXT_TELEMETRY_DISABLED: '1'
     steps:
-      - name: Install doctl
-        uses: digitalocean/action-doctl@v2
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          token: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
-      - name: Trigger app deployment
-        run: doctl apps create-deployment 964f8e2d-d26d-419b-9d1f-7da5d78f500d --wait
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx prisma migrate deploy
+      - run: npx prisma migrate diff --from-schema-datasource prisma/schema.prisma --to-schema-datamodel prisma/schema.prisma --exit-code
+      - run: npm run typecheck
+      - run: npm run lint -- --max-warnings=0
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: cp -R public .next/standalone/ && cp -R .next/static .next/standalone/.next/
+      - run: npm run test:e2e

@@ -9,8 +9,7 @@ export const runtime = "nodejs";
 
 const MAX_ROWS = 2000;
 
-const CASE_STATUSES = ["OPEN", "ACTIVE", "ON_HOLD", "PENDING", "CLOSED", "ARCHIVED"] as const;
-type CaseStatus = (typeof CASE_STATUSES)[number];
+import type { CaseStatus } from "@prisma/client";
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 

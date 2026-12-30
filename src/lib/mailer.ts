@@ -7,7 +7,7 @@ import nodemailer, { type Transporter } from "nodemailer";
  *   SMTP_SECURE ("true" for port 465 implicit TLS)
  *   EMAIL_FROM  (e.g. "Linoscore Legal <no-reply@yourfirm.com>")
  *
- * When SMTP isn't configured, sendEmail() logs the message server-side and
+ * When SMTP isn't configured, sendEmail()
  * returns { delivered: false } — callers must not change behavior based on that
  * (e.g. password reset stays non-enumerating).
  */
@@ -35,8 +35,7 @@ function transport(): Transporter {
 
 export async function sendEmail(msg: { to: string; subject: string; html: string; text: string }): Promise<{ delivered: boolean }> {
   if (!mailerConfigured()) {
-    // Dev/unconfigured fallback: log so the flow is testable before SMTP is set up.
-    console.log(`[mailer:unconfigured] would send to ${msg.to} — "${msg.subject}"\n${msg.text}`);
+    console.warn("SMTP is not configured. Email delivery skipped.");
     return { delivered: false };
   }
   try {

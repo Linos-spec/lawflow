@@ -26,7 +26,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (body.billable !== undefined) data.billable = !!body.billable;
   if (Object.keys(data).length === 0) return errorResponse("Nothing to update", 400);
 
-  await prisma.timeEntry.update({ where: { id }, data });
+  if (!(await prisma.timeEntry.updateMany({ where: { id, firmId: ctx.firmId, billed: false }, data })).count) return errorResponse("Time entry changed. Refresh and try again.", 409);
   await logAudit({ firmId: ctx.firmId, userId: ctx.userId, action: "time.update", category: "data", entity: "TimeEntry", entityId: id, entityLabel: id });
   return successResponse({ ok: true });
 }
@@ -39,7 +39,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   const entry = await prisma.timeEntry.findFirst({ where: { id, firmId: ctx.firmId }, select: { id: true, billed: true } });
   if (!entry) return errorResponse("Time entry not found", 404);
   if (entry.billed) return errorResponse("This entry is already on an invoice and can't be deleted.", 409);
-  await prisma.timeEntry.delete({ where: { id } });
+  if (!(await prisma.timeEntry.deleteMany({ where: { id, firmId: ctx.firmId, billed: false } })).count) return errorResponse("Time entry changed. Refresh and try again.", 409);
   await logAudit({ firmId: ctx.firmId, userId: ctx.userId, action: "time.delete", category: "data", entity: "TimeEntry", entityId: id, entityLabel: id });
   return successResponse({ deleted: true });
 }

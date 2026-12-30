@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { Loader2, ArrowLeft, Mail, Phone, UserCheck, AlertTriangle, Sparkles, DollarSign, FileText } from "lucide-react";
@@ -31,7 +31,7 @@ export default function LeadDetailPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     try {
       const res = await fetch(`/api/v1/leads/${id}`);
       const json = await res.json();
@@ -40,8 +40,8 @@ export default function LeadDetailPage() {
     } finally {
       setLoading(false);
     }
-  };
-  useEffect(() => { load(); }, [id]);
+  }, [id]);
+  useEffect(() => { load(); }, [load]);
 
   const patch = async (body: Record<string, unknown>, msg: string) => {
     setBusy(true);

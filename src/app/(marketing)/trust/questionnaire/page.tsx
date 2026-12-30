@@ -2,6 +2,7 @@ import Link from "next/link";
 import { POLICY_ENTITY, POLICY_ENTITY_LOCATION } from "@/lib/policies";
 
 export const metadata = {
+  alternates:{canonical:"/trust/questionnaire"},
   title: "Security Questionnaire — Linoscore Legal",
   description: "A completed security questionnaire for Linoscore Legal: architecture, data protection, access control, MFA, AI-data handling, subprocessors, backups, retention, incident response, and compliance.",
 };
@@ -42,15 +43,15 @@ const SECTIONS: { title: string; items: QA[] }[] = [
   {
     title: "Backups, retention & deletion",
     items: [
-      { q: "How are backups handled?", a: "The managed database takes automated daily backups with point-in-time recovery over a rolling 7-day window, used only for disaster recovery." },
-      { q: "What happens when data is deleted?", a: "Deleted records are removed from the live system promptly and age out of backups within the backup window (about 7 days), after which they are permanently unrecoverable." },
-      { q: "Can a firm export its data and close its account?", a: "Yes. Admins can export all firm data (portable JSON) and the audit log (CSV) at any time, and can permanently close the account — which deletes the firm and all its data. Firms are never locked in." },
+      { q: "How are backups handled?", a: "Deleted records age out of backups according to the recovery window. Contact us for current backup and retention details. Account closure has a separate 60-day retrieval window." },
+      { q: "What happens when data is deleted?", a: "Deleted records age out of backups according to the recovery window. Contact us for current backup and retention details. Account closure has a separate 60-day retrieval window." },
+      { q: "Can a firm export its data and close its account?", a: "Admins can download a ZIP of firm records, time entries and document versions, plus a checksum manifest. Cancel billing separately. Request closure in Settings after checking your export. A 60-day retrieval period precedes deletion."  },
     ],
   },
   {
     title: "Auditability & monitoring",
     items: [
-      { q: "Do you keep an audit log firms can review?", a: "Yes. An immutable, firm-scoped audit log records authentication events (including failed sign-ins), record creation and deletion, data exports, permission and role changes, billing changes, and courier/court filings — who, what, when, and the source IP for logins. Admins can inspect and export it." },
+      { q: "Do you keep an audit log firms can review?", a: "Yes. A firm-scoped activity log records authentication events (including failed sign-ins), record creation and deletion, data exports, permission and role changes, billing changes, and courier/court filings — who, what, when, and the source IP for logins. Admins can inspect and export it." },
     ],
   },
   {

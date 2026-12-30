@@ -8,7 +8,7 @@ import { publicBaseUrl } from "@/lib/base-url";
 import { sendEmail } from "@/lib/mailer";
 import { logAudit } from "@/lib/audit";
 import { can, ROLE_LABELS, type Role } from "@/lib/rbac";
-import { syncSeatQuantity } from "@/lib/stripe";
+
 
 export const runtime = "nodejs";
 
@@ -33,9 +33,8 @@ export async function GET() {
 }
 
 /**
- * Add a teammate to the firm — admin only. Each user is a seat/license.
- * No mailer is wired yet, so the admin sets a temporary password and shares it;
- * the teammate signs in and changes it. (Upgrade to email invite links later.)
+ * Add a teammate to the firm — admin only.
+ * Invited users count toward billing only after password setup.
  */
 export async function POST(req: NextRequest) {
   const ctx = await getOrgFirmIds();
@@ -58,7 +57,7 @@ export async function POST(req: NextRequest) {
   // account has an unguessable random password so it can't be signed into.
   const hashedPassword = await hash(crypto.randomBytes(24).toString("hex"), 12);
   const user = await prisma.user.create({
-    data: { name, email, hashedPassword, role, organizationId: ctx.organizationId, firmId: ctx.firmId },
+    data: { invitationPending:true, name, email, hashedPassword, role, organizationId: ctx.organizationId, firmId: ctx.firmId },
     select: { id: true, name: true, email: true, role: true, createdAt: true },
   });
 
@@ -68,7 +67,7 @@ export async function POST(req: NextRequest) {
     details: `Invited ${name} (${email}) as ${ROLE_LABELS[role]}`,
   });
 
-  await syncSeatQuantity(ctx.firmId); // keep the subscription quantity in step
+
 
   // Mint a set-password token (reuses the reset system) and email an invite.
   const raw = crypto.randomBytes(32).toString("hex");

@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { DataAccountCard } from "@/components/settings/data-account";
 import { signOut } from "next-auth/react";
 import { Loader2, Lock, CreditCard, LogOut } from "lucide-react";
 import { toast } from "sonner";
 
 interface Sub {
+  closureRequestedAt?:string;
   locked: boolean; status: string; isAdmin: boolean; hasSubscription: boolean;
   seats: number; pricePerSeat: number; monthlyTotal: number; configured: boolean;
 }
@@ -45,12 +47,18 @@ export function BillingGate({ children }: { children: React.ReactNode }) {
   // Until we know, and whenever unlocked, render the app normally.
   if (!checked || !sub || !sub.locked) return <>{children}</>;
 
+  if(sub.closureRequestedAt) return <main className="max-w-xl mx-auto p-6">
+    <h1 className="font-bold text-xl">Firm closure requested</h1>
+    <p>Download records before {new Date(Date.parse(sub.closureRequestedAt)+60*86400000).toLocaleString()}. Contact support to withdraw this request.</p>
+    {sub.isAdmin && <a className="lf-btn lf-btn-gold" href="/api/v1/firm/export">Download firm archive</a>}
+    <button className="lf-btn" onClick={()=>signOut({callbackUrl:"/login"})}>Sign out</button>
+  </main>;
   const money = (n: number) => `$${n.toLocaleString("en-US")}`;
   const trialEnded = sub.status === "trial_expired";
 
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(15,23,42,0.55)", backdropFilter: "blur(3px)", display: "flex", alignItems: "center", justifyContent: "center", padding: "1.5rem" }}>
-      <div style={{ background: "var(--bg-card)", borderRadius: 18, boxShadow: "0 20px 60px rgba(15,27,51,0.35)", maxWidth: 460, width: "100%", padding: "2.25rem", textAlign: "center" }}>
+      <div style={{ background: "var(--bg-card)", borderRadius: 18, boxShadow: "0 20px 60px rgba(15,27,51,0.35)", maxHeight:"90dvh",overflowY:"auto", maxWidth: 460, width: "100%", padding: "2.25rem", textAlign: "center" }}>
         <div style={{ width: 60, height: 60, borderRadius: 16, background: "var(--navy)", display: "inline-flex", alignItems: "center", justifyContent: "center", marginBottom: "1rem" }}>
           <Lock style={{ width: 30, height: 30, color: "var(--gold-light)" }} />
         </div>
@@ -85,6 +93,7 @@ export function BillingGate({ children }: { children: React.ReactNode }) {
           </div>
         )}
 
+        {sub.isAdmin && <DataAccountCard />}
         <button onClick={() => signOut({ callbackUrl: "/login" })} className="lf-btn lf-btn-ghost" style={{ justifyContent: "center", width: "100%", marginTop: "0.75rem", color: "var(--text-muted)" }}>
           <LogOut style={{ width: 15, height: 15 }} /> Sign out
         </button>
