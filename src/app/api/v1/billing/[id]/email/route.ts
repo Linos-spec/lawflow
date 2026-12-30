@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { errorResponse, successResponse } from "@/lib/api/response";
 import { entitledOr402 } from "@/lib/entitlement";
 import { can } from "@/lib/rbac";
+import { invoicePdf } from "@/lib/invoice-pdf";
 import { invoiceMessage } from "@/lib/invoice-email";
 import { mailerConfigured, sendEmail } from "@/lib/mailer";
 
@@ -116,7 +117,11 @@ export async function POST(
     };
   });
   if (!result.mail) return errorResponse(result.error, result.status);
-  const { delivered } = await sendEmail(result.mail);
+  const { pdf, ...message } = result.mail;
+  const attachment = await invoicePdf(pdf).catch(() => null);
+  const { delivered } = attachment
+    ? await sendEmail({ ...message, attachments: [attachment] })
+    : { delivered: false };
   const action = delivered ? "invoice.email.accepted" : "invoice.email.failed";
   await prisma.auditLog
     .update({ where: { id: result.entry.id }, data: { action } })
@@ -127,6 +132,8 @@ export async function POST(
         action,
       ),
     );
+  if (!attachment)
+    return errorResponse("Could not create the PDF. No email was sent.", 500);
   if (!delivered)
     return errorResponse(
       "Email acceptance could not be confirmed. Check delivery before retrying.",

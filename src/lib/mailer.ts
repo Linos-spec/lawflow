@@ -49,6 +49,7 @@ export async function sendEmail(msg: {
   subject: string;
   html: string;
   text: string;
+  attachments?: { filename: string; content: Buffer; contentType: string }[];
 }): Promise<{ delivered: boolean }> {
   if (!mailerConfigured()) {
     console.warn("SMTP is not configured. Email delivery skipped.");
@@ -62,6 +63,7 @@ export async function sendEmail(msg: {
       subject: msg.subject,
       text: msg.text,
       html: msg.html,
+      attachments: msg.attachments,
     });
     return { delivered: info.accepted.length > 0 };
   } catch {

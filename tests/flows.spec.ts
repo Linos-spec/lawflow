@@ -1,3 +1,5 @@
+import { writeFile } from "node:fs/promises";
+import { PDFParse } from "pdf-parse";
 import { POLICY_VERSION } from "../src/lib/policies";
 import { hotp } from "../src/lib/mfa";
 import { createServer } from "node:http";
@@ -7,6 +9,41 @@ import { SMTPServer } from "smtp-server";
 import { randomUUID } from "node:crypto";
 import { hash } from "bcryptjs";
 
+async function readInvoicePdf(raw: string, number: string, sample: string) {
+  const parts = raw
+    .split(/\r?\n--[^\r\n]+\r?\n/)
+    .filter((part) => /^Content-Type: application\/pdf\b/im.test(part));
+  expect(parts).toHaveLength(1);
+  const [headers, payload] = parts[0].split(/\r?\n\r?\n/);
+  expect(headers).toMatch(/Content-Disposition: attachment/i);
+  expect(/filename="?([^";\s]+)/i.exec(headers)?.[1]).toBe(
+    "Invoice-" + number + ".pdf",
+  );
+  expect(headers).toMatch(/Content-Transfer-Encoding: base64/i);
+  const buffer = Buffer.from(payload, "base64");
+  expect(buffer.subarray(0, 5).toString()).toBe("%PDF-");
+  if (process.env.WORKSPACE_SHOTS)
+    await writeFile("../" + sample + ".pdf", buffer);
+  const pdf = new PDFParse({ data: new Uint8Array(buffer) });
+  try {
+    const { text, total } = await pdf.getText();
+    for (const item of [
+      number,
+      "Example & Partners",
+      "Sample <Client>",
+      "Apr 2, 2030",
+      "Balance due",
+    ])
+      expect(text).toContain(item);
+    expect(text).not.toMatch(
+      /Internal only|Private case notes|Test lease|@example.invalid/,
+    );
+    return { text, total };
+  } finally {
+    await pdf.destroy();
+  }
+}
+
 test("Firm workflows from intake to payment and invoice email", async ({
   page,
   request,
@@ -14,7 +51,7 @@ test("Firm workflows from intake to payment and invoice email", async ({
   test.setTimeout(150000);
   expect(process.env.LEGAL_TEST_DATABASE).toBe("isolated");
   expect(new URL(process.env.DATABASE_URL!).hostname).toBe("127.0.0.1");
-  const messages: { to: string[]; body: string }[] = [];
+  const messages: { to: string[]; body: string; raw: string }[] = [];
   let reject = false;
   const smtp = new SMTPServer({
     disabledCommands: ["STARTTLS"],
@@ -30,6 +67,7 @@ test("Firm workflows from intake to payment and invoice email", async ({
       stream.on("end", () => {
         if (reject) return cb(new Error("Test refusal"));
         messages.push({
+          raw: body,
           body: body.replace(/=\r?\n/g, ""),
           to: session.envelope.rcptTo.map((r) => r.address),
         });
@@ -359,6 +397,7 @@ test("Firm workflows from intake to payment and invoice email", async ({
       await emailButton.click();
       const dialog = page.getByRole("dialog");
       await expect(dialog).toContainText(recipient);
+      await expect(dialog).toContainText("PDF attachment");
       expect(await dialog.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(
         true,
       );
@@ -374,6 +413,14 @@ test("Firm workflows from intake to payment and invoice email", async ({
       await expect(dialog).toBeHidden();
       expect(messages).toHaveLength(1);
       const mail = messages[0];
+      const attachment = await readInvoicePdf(
+        mail.raw,
+        inv.invoiceNumber,
+        "Invoice-example",
+      );
+      expect(attachment.total).toBe(1);
+      expect(attachment.text).toContain("Review <draft>");
+      expect(attachment.text).toContain("$200.00");
       expect(mail.to).toEqual([recipient]);
       expect(mail.body).toContain(inv.invoiceNumber);
       expect(mail.body).toContain("200.00");
@@ -392,7 +439,17 @@ test("Firm workflows from intake to payment and invoice email", async ({
       ).toBe(1);
     });
     await test.step("Concurrent sends, void invoices and client email changes", async () => {
-      const another = await call("billing", "POST", manual);
+      const another = await call("billing", "POST", {
+        ...manual,
+        lineItems: Array.from({ length: 42 }, (_, i) => ({
+          description:
+            "Résumé review " +
+            (i + 1) +
+            " for José García, including correspondence and supporting material",
+          rate: 100,
+          quantity: 2,
+        })),
+      });
       const url = "/api/v1/billing/" + another.id + "/email";
       const payload = { recipient, updatedAt: another.updatedAt };
       const responses = await Promise.all(
@@ -400,6 +457,15 @@ test("Firm workflows from intake to payment and invoice email", async ({
       );
       expect(responses.map((r) => r.status()).sort()).toEqual([200, 409]);
       expect(messages).toHaveLength(2);
+      const multi = await readInvoicePdf(
+        messages[1].raw,
+        another.invoiceNumber,
+        "Invoice-multipage",
+      );
+      expect(multi.total).toBeGreaterThan(1);
+      expect(multi.text).toContain("Résumé review 42");
+      expect(multi.text).toContain("$8,400.00");
+      expect(multi.text).not.toContain(inv.invoiceNumber);
       const voided = await call("billing/" + another.id, "PATCH", {
         paymentStatus: "VOID",
       });

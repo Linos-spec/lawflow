@@ -54,5 +54,5 @@ export function invoiceMessage(
     <thead><tr style="background:#edf3fa">${headings.map((h) => `<th align="left">${h}</th>`).join("")}</tr></thead>
     <tbody>${lines.map((r) => `<tr>${r.map((v) => `<td style="border-bottom:1px solid #dce4ee;overflow-wrap:anywhere">${escape(v)}</td>`).join("")}</tr>`).join("")}
     ${summary.map(([label, value]) => `<tr><th colspan="3" align="right">${label}</th><td>${value}</td></tr>`).join("")}</tbody></table></div>`;
-  return { subject, html, text };
+  return { subject, html, text, pdf: { intro, headings, lines, summary } };
 }

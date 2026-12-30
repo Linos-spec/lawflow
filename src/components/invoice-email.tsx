@@ -87,7 +87,7 @@ export function InvoiceEmail({ invoice, balance, disabled }: Props) {
               Send to {invoice.client?.name} at <strong>{recipient}</strong>?
             </p>
             <p>
-              The email includes the itemized invoice and a balance of{" "}
+              The email includes an itemized PDF attachment with a balance of{" "}
               <strong>{formatCurrency(balance)}</strong>. Internal notes and
               case details are excluded. Review line descriptions for
               confidential information before sending.
