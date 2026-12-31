@@ -1,5 +1,6 @@
 "use client";
 
+import { invoiceCopy } from "@/lib/invoice-copy";
 import {
   InvoiceCopyFields,
   type CopyFields,
@@ -128,7 +129,7 @@ export function InvoiceEmail({
             <button
               type="button"
               className="lf-btn lf-btn-primary"
-              disabled={sending || !copy.subject.trim()}
+              disabled={sending || !invoiceCopy.safeParse(copy).success}
               onClick={send}
             >
               {sending ? "Sending…" : "Send invoice"}

@@ -204,10 +204,21 @@ test("Firm workflows from intake to payment and invoice email", async ({
       );
       await page
         .getByLabel("Default email subject")
-        .fill("Statement {invoiceNumber}");
+        .fill("Statement {invoiceNumber} / ");
+      await page
+        .getByRole("button", { name: "Invoice amount", exact: true })
+        .click();
+      await expect(page.getByLabel("Default email subject")).toHaveValue(
+        "Statement {invoiceNumber} / {invoiceAmount}",
+      );
       await page
         .getByLabel("Default message (optional)")
-        .fill("Please review {invoiceNumber}\nThank you <team>");
+        .fill(
+          "Please review {invoiceNumber}\nThank you <team>\nDear {clientName} - due {dueDate} - ",
+        );
+      await page
+        .getByRole("button", { name: "Firm name", exact: true })
+        .click();
       await test.step("Unsaved branding, email and PDF preview, test delivery and retry", async () => {
         const endpoint = "/api/v1/firm/test-invoice";
         const sample = {
@@ -247,7 +258,7 @@ test("Firm workflows from intake to payment and invoice email", async ({
         const dialog = page.getByRole("dialog", { name: "Invoice preview" });
         await page.getByRole("button", { name: "Preview Invoice" }).click();
         await expect(dialog).toBeVisible({ timeout: 15000 });
-        await expect(dialog).toContainText("Statement TEST-1042");
+        await expect(dialog).toContainText("Statement TEST-1042 / $625.00");
         const frame = dialog.frameLocator("iframe");
         await expect(frame.locator("body")).toContainText(
           "Please review TEST-1042",
@@ -290,6 +301,9 @@ test("Firm workflows from intake to payment and invoice email", async ({
         expect(mail.body).toContain(
           "Please review TEST-1042<br>Thank you &lt;team&gt;",
         );
+        expect(mail.body).toContain("Dear Jordan Ellis");
+        expect(mail.body).toContain(" - Example &amp; Partners");
+        expect(mail.body).not.toContain("{dueDate}");
         await readInvoicePdf(mail.raw, "TEST-1042", "Invoice-test");
         expect((await api.post(endpoint, { data: sample })).status()).toBe(429);
         expect(messages).toHaveLength(0);
@@ -565,9 +579,13 @@ test("Firm workflows from intake to payment and invoice email", async ({
         await call(path, "POST", { ...data, copy }, 400);
       }
       const subject = panel.getByLabel("Email subject");
-      await expect(subject).toHaveValue("Statement " + inv.invoiceNumber);
+      await expect(subject).toHaveValue(
+        "Statement " + inv.invoiceNumber + " / $200.00",
+      );
       await expect(panel.getByLabel("Message (optional)")).toHaveValue(
-        "Please review " + inv.invoiceNumber + "\nThank you <team>",
+        "Please review " +
+          inv.invoiceNumber +
+          "\nThank you <team>\nDear Sample <Client> - due Apr 2, 2030 - Example & Partners",
       );
       await subject.fill(" ");
       await expect(panel.getByText("Preview Invoice")).toBeDisabled();
@@ -770,7 +788,13 @@ test("Firm workflows from intake to payment and invoice email", async ({
         { ...preview, updatedAt: another.updatedAt },
         200,
       );
-      expect(review.subject).toBe("Statement " + another.invoiceNumber);
+      expect(review.subject).toBe(
+        "Statement " + another.invoiceNumber + " / $8,400.00",
+      );
+      for (const html of [review.html, messages[1].body])
+        expect(html).toContain(
+          "Dear Sample &lt;Client&gt; - due Apr 2, 2030 - Example &amp; Partners",
+        );
       expect(review.html).toContain("Please review " + another.invoiceNumber);
       expect(messages[1].raw).toContain("Subject: " + review.subject);
       expect(messages[1].body).toContain(

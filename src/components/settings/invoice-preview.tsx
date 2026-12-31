@@ -1,5 +1,6 @@
 "use client";
 
+import { invoiceCopy } from "@/lib/invoice-copy";
 import {
   InvoiceCopyFields,
   type CopyFields,
@@ -117,7 +118,7 @@ export function InvoicePreview({
       type="button"
       className="lf-btn lf-btn-primary"
       disabled={
-        (copy && !copy.subject.trim()) ||
+        (copy && !invoiceCopy.safeParse(copy).success) ||
         disabled ||
         !!busy ||
         !email ||
@@ -193,7 +194,9 @@ export function InvoicePreview({
         <button
           type="button"
           className="lf-btn lf-btn-outline"
-          disabled={disabled || !!busy || (copy && !copy.subject.trim())}
+          disabled={
+            disabled || !!busy || (copy && !invoiceCopy.safeParse(copy).success)
+          }
           onClick={() => run("preview")}
         >
           {busy === "preview" ? (

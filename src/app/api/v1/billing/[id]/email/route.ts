@@ -10,7 +10,7 @@ import { errorResponse, successResponse } from "@/lib/api/response";
 import { entitledOr402 } from "@/lib/entitlement";
 import { can } from "@/lib/rbac";
 import { invoicePdf } from "@/lib/invoice-pdf";
-import { invoiceCopy } from "@/lib/invoice-copy";
+import { invoiceCopy, resolveInvoiceCopy } from "@/lib/invoice-copy";
 import { invoiceMessage } from "@/lib/invoice-email";
 import { mailerConfigured, sendEmail } from "@/lib/mailer";
 
@@ -93,6 +93,12 @@ export async function POST(
           "This invoice is being sent or was just sent. Check the audit log before resending.",
         status: 409,
       };
+    const copy = body.data.copy ?? resolveInvoiceCopy(inv);
+    if (!invoiceCopy.safeParse(copy).success)
+      return {
+        error: "Shorten the personalized email before sending.",
+        status: 400,
+      };
     const entry = await tx.auditLog.create({
       data: {
         firmId,
@@ -108,7 +114,7 @@ export async function POST(
     return {
       entry,
       mail: {
-        ...invoiceMessage(inv, body.data.copy),
+        ...invoiceMessage(inv, copy),
         to: to.data,
         replyTo: reply.success ? reply.data : undefined,
       },

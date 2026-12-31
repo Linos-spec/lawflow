@@ -15,7 +15,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const record = await prisma.billingRecord.findFirst({
     where: { id, firmId: ctx.firmId },
     include: {
-      firm: { select: { invoiceEmailSubject: true, invoiceEmailMessage: true } },
+      firm: { select: { name: true, invoiceEmailSubject: true, invoiceEmailMessage: true } },
       lineItems: { orderBy: { id: "asc" } },
       client: { select: { id: true, name: true, email: true, address: true, company: true } },
       case: { select: { id: true, title: true, caseNumber: true } },
@@ -25,7 +25,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const { firm, ...invoice } = record;
   return successResponse({
     ...invoice,
-    emailDefaults: can(ctx.role, "billing.manage") ? resolveInvoiceCopy(firm, invoice.invoiceNumber) : undefined,
+    emailDefaults: can(ctx.role, "billing.manage") ? resolveInvoiceCopy({ ...invoice, firm }) : undefined,
   });
 }
 

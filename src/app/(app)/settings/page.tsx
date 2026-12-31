@@ -400,7 +400,7 @@ export default function SettingsPage() {
             </section>
             <section className="space-y-3" aria-label="Invoice email defaults">
               <h3 className="font-semibold">Invoice email defaults</h3>
-              <p className="text-sm">You can edit these on each invoice. Use <code>{"{invoiceNumber}"}</code> in either field to insert the invoice number.</p>
+              <p className="text-sm">Place your cursor in the subject or message, then choose a field to insert. You can edit the result on each invoice.</p>
               <InvoiceCopyFields defaults disabled={!isAdmin || savingFirm}
                 copy={{ subject: firmForm.invoiceEmailSubject, message: firmForm.invoiceEmailMessage }}
                 onChange={({ subject, message }) => setFirmForm(f => ({ ...f, invoiceEmailSubject: subject, invoiceEmailMessage: message }))} />

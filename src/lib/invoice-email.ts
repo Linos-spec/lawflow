@@ -38,7 +38,7 @@ export function invoiceMessage(
   },
   copy?: InvoiceCopy,
 ) {
-  const email = copy ?? resolveInvoiceCopy(inv.firm, inv.invoiceNumber);
+  const email = copy ?? resolveInvoiceCopy(inv);
   const subject = "Invoice " + inv.invoiceNumber.replace(/[\r\n]/g, " ");
   const money = (value: BillingRecord["totalAmount"]) =>
     formatCurrency(value.toString());

@@ -1,3 +1,4 @@
+import { formatCurrency, formatDate } from "./utils";
 import { z } from "zod";
 
 export const subjectLimit = 160;
@@ -32,13 +33,43 @@ export type FirmEmailDefaults = {
   invoiceEmailMessage?: string | null;
 };
 
-export function resolveInvoiceCopy(
-  firm: FirmEmailDefaults,
-  invoiceNumber: string,
-): InvoiceCopy {
-  const number = invoiceNumber.replace(/[\p{Cc}\u2028\u2029]/gu, " ");
+export const invoicePlaceholders = {
+  invoiceNumber: "Invoice number",
+  clientName: "Client name",
+  invoiceAmount: "Invoice amount",
+  dueDate: "Due date",
+  firmName: "Firm name",
+};
+
+type InvoiceContext = {
+  firm: FirmEmailDefaults & { name: string };
+  client: { name: string };
+  invoiceNumber: string;
+  totalAmount: { toString(): string };
+  dueDate: Date | null;
+};
+
+export function resolveInvoiceCopy({
+  firm,
+  client,
+  invoiceNumber,
+  totalAmount,
+  dueDate,
+}: InvoiceContext): InvoiceCopy {
+  const clean = (value: string) =>
+    value.replace(/[\p{Cc}\u2028\u2029]+/gu, " ").trim();
+  const values: Record<keyof typeof invoicePlaceholders, string> = {
+    invoiceNumber: clean(invoiceNumber),
+    clientName: clean(client.name) || "Client",
+    invoiceAmount: formatCurrency(totalAmount.toString()),
+    dueDate: dueDate ? formatDate(dueDate.toISOString()) : "Not set",
+    firmName: clean(firm.name) || "Our firm",
+  };
+  // Replace only template tokens. Names may themselves contain braces or dollar signs.
   const expand = (value: string) =>
-    value.replaceAll("{invoiceNumber}", () => number);
+    value.replace(/\{([A-Za-z]+)\}/g, (token, key: string) =>
+      Object.hasOwn(values, key) ? values[key as keyof typeof values] : token,
+    );
   return {
     subject: expand(firm.invoiceEmailSubject || defaultSubject),
     message: expand(firm.invoiceEmailMessage || ""),
