@@ -9,6 +9,8 @@ export interface Firm {
   phone: string | null;
   website: string | null;
   invoiceLogo?: string | null;
+  invoiceEmailSubject?: string | null;
+  invoiceEmailMessage?: string | null;
   paymentInstructions?: string | null;
   address: string | null;
   calendlyUrl?: string | null;

@@ -79,6 +79,12 @@ test("Each firm can configure its own invoice branding on mobile and desktop", a
       await page
         .locator("#payment-instructions")
         .fill("Example payment reference " + i);
+      await page
+        .getByLabel("Default email subject")
+        .fill("Office " + i + " - {invoiceNumber}");
+      await page
+        .getByLabel("Default message (optional)")
+        .fill("From office " + i);
       await page.getByRole("button", { name: "Save Changes" }).click();
       await expect(page.getByText("Firm details saved")).toBeVisible();
     }
@@ -86,6 +92,12 @@ test("Each firm can configure its own invoice branding on mobile and desktop", a
     for (const [i, page] of pages.entries()) {
       await page.reload();
       await expect(page.getByAltText("Invoice logo preview")).toBeVisible();
+      await expect(page.getByLabel("Default email subject")).toHaveValue(
+        "Office " + i + " - {invoiceNumber}",
+      );
+      await expect(page.getByLabel("Default message (optional)")).toHaveValue(
+        "From office " + i,
+      );
       await expect(page.locator("#payment-instructions")).toHaveValue(
         "Example payment reference " + i,
       );
@@ -154,7 +166,16 @@ test("Each firm can configure its own invoice branding on mobile and desktop", a
       try {
         const result = await own.post(endpoint, { data: preview });
         expect(result.status()).toBe(200);
-        const { html, version } = (await result.json()).data;
+        const { html, version, subject } = (await result.json()).data;
+        expect(subject).toBe("Office 0 - INV-100");
+        expect(html).toContain("From office 0");
+        expect(
+          (
+            await own.patch("/api/v1/firm", {
+              data: { invoiceEmailSubject: "Unauthorized" },
+            })
+          ).status(),
+        ).toBe(403);
         expect(html).toContain("Private sample client");
         expect(html).not.toContain("Payment instructions");
         await db.client.update({

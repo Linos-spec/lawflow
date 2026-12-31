@@ -190,6 +190,24 @@ test("Firm workflows from intake to payment and invoice email", async ({
       await page
         .locator("#payment-instructions")
         .fill("Include the invoice number\nAsk our team <billing>.");
+      await call(
+        "firm",
+        "PATCH",
+        { invoiceEmailSubject: "Hi\nBcc: bad@example.invalid" },
+        400,
+      );
+      await call(
+        "firm",
+        "PATCH",
+        { invoiceEmailMessage: "x".repeat(4001) },
+        400,
+      );
+      await page
+        .getByLabel("Default email subject")
+        .fill("Statement {invoiceNumber}");
+      await page
+        .getByLabel("Default message (optional)")
+        .fill("Please review {invoiceNumber}\nThank you <team>");
       await test.step("Unsaved branding, email and PDF preview, test delivery and retry", async () => {
         const endpoint = "/api/v1/firm/test-invoice";
         const sample = {
@@ -229,7 +247,11 @@ test("Firm workflows from intake to payment and invoice email", async ({
         const dialog = page.getByRole("dialog", { name: "Invoice preview" });
         await page.getByRole("button", { name: "Preview Invoice" }).click();
         await expect(dialog).toBeVisible({ timeout: 15000 });
+        await expect(dialog).toContainText("Statement TEST-1042");
         const frame = dialog.frameLocator("iframe");
+        await expect(frame.locator("body")).toContainText(
+          "Please review TEST-1042",
+        );
         await expect(frame.locator("body")).toContainText(
           "Ask our team <billing>.",
         );
@@ -265,6 +287,9 @@ test("Firm workflows from intake to payment and invoice email", async ({
         expect(mail.to).toEqual([email]);
         expect(mail.raw).toContain("Content-ID: <invoice-logo@linoscore.com>");
         expect(mail.body).toContain("Ask our team &lt;billing&gt;");
+        expect(mail.body).toContain(
+          "Please review TEST-1042<br>Thank you &lt;team&gt;",
+        );
         await readInvoicePdf(mail.raw, "TEST-1042", "Invoice-test");
         expect((await api.post(endpoint, { data: sample })).status()).toBe(429);
         expect(messages).toHaveLength(0);
@@ -275,6 +300,8 @@ test("Firm workflows from intake to payment and invoice email", async ({
         });
         expect(unchanged.invoiceCounter).toBe(firm.invoiceCounter);
         expect(unchanged.invoiceLogo).toBeNull();
+        expect(unchanged.invoiceEmailSubject).toBeNull();
+        expect(unchanged.invoiceEmailMessage).toBeNull();
         expect(unchanged.paymentInstructions).toBeNull();
         await dialog.getByRole("button", { name: "Close preview" }).click();
         await page.setViewportSize({ width: 1280, height: 800 });
@@ -538,7 +565,10 @@ test("Firm workflows from intake to payment and invoice email", async ({
         await call(path, "POST", { ...data, copy }, 400);
       }
       const subject = panel.getByLabel("Email subject");
-      await expect(subject).toHaveValue("Invoice " + inv.invoiceNumber);
+      await expect(subject).toHaveValue("Statement " + inv.invoiceNumber);
+      await expect(panel.getByLabel("Message (optional)")).toHaveValue(
+        "Please review " + inv.invoiceNumber + "\nThank you <team>",
+      );
       await subject.fill(" ");
       await expect(panel.getByText("Preview Invoice")).toBeDisabled();
       await subject.fill(custom.subject);
@@ -596,6 +626,7 @@ test("Firm workflows from intake to payment and invoice email", async ({
       expect(messages).toHaveLength(1);
       const copy = messages.shift()!;
       expect(copy.to).toEqual([email]);
+      expect(copy.body).not.toContain("Please review " + inv.invoiceNumber);
       // Nodemailer folds the Unicode review label across MIME encoded words.
       const header = copy.raw
         .replace(/\r\n[ \t]+/g, " ")
@@ -739,6 +770,13 @@ test("Firm workflows from intake to payment and invoice email", async ({
         { ...preview, updatedAt: another.updatedAt },
         200,
       );
+      expect(review.subject).toBe("Statement " + another.invoiceNumber);
+      expect(review.html).toContain("Please review " + another.invoiceNumber);
+      expect(messages[1].raw).toContain("Subject: " + review.subject);
+      expect(messages[1].body).toContain(
+        "Please review " + another.invoiceNumber,
+      );
+      expect(multi.text).not.toContain("Please review");
       expect(review.pages).toHaveLength(3);
       expect(multi.total).toBe(3);
       expect(multi.text.match(/Résumé review /g)).toHaveLength(42);
@@ -771,11 +809,17 @@ test("Firm workflows from intake to payment and invoice email", async ({
       await call("firm", "PATCH", {
         invoiceLogo: null,
         paymentInstructions: null,
+        invoiceEmailSubject: null,
+        invoiceEmailMessage: null,
       });
       const record = await db.billingRecord.findUniqueOrThrow({
         where: { id: inv.id },
         include: { lineItems: true, firm: true, client: true },
       });
+      expect(invoiceMessage(record).subject).toBe(
+        "Invoice " + inv.invoiceNumber,
+      );
+      expect(invoiceMessage(record).text).not.toContain("Please review");
       expect(invoiceMessage(record).inlineLogo).toHaveLength(0);
       expect(invoiceMessage(record).text).toContain("contact the firm");
       expect(

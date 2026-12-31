@@ -19,3 +19,28 @@ export const invoiceCopy = z
   .strict();
 
 export type InvoiceCopy = z.infer<typeof invoiceCopy>;
+
+export const defaultSubject = "Invoice {invoiceNumber}";
+
+export const firmEmailFields = {
+  invoiceEmailSubject: invoiceCopy.shape.subject.or(z.literal("")).nullish(),
+  invoiceEmailMessage: invoiceCopy.shape.message.nullish(),
+};
+
+export type FirmEmailDefaults = {
+  invoiceEmailSubject?: string | null;
+  invoiceEmailMessage?: string | null;
+};
+
+export function resolveInvoiceCopy(
+  firm: FirmEmailDefaults,
+  invoiceNumber: string,
+): InvoiceCopy {
+  const number = invoiceNumber.replace(/[\p{Cc}\u2028\u2029]/gu, " ");
+  const expand = (value: string) =>
+    value.replaceAll("{invoiceNumber}", () => number);
+  return {
+    subject: expand(firm.invoiceEmailSubject || defaultSubject),
+    message: expand(firm.invoiceEmailMessage || ""),
+  };
+}

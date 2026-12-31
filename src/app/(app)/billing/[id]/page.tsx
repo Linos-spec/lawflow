@@ -15,6 +15,7 @@ import { formatCurrency, formatDate } from "@/lib/utils";
 
 interface LineItem { id: string; description: string; quantity: number; rate: number; amount: number; }
 interface Invoice {
+  emailDefaults?: InvoiceCopy;
   id: string; updatedAt: string; invoiceNumber: string; totalAmount: number; paidAmount: number; paymentStatus: string;
   issueDate: string | null; dueDate: string | null; notes: string | null;
   client: { id: string; name: string; email: string | null; address: string | null; company: string | null } | null;
@@ -67,7 +68,7 @@ export default function InvoiceDetailPage() {
   );
 
   const fields = {
-    copy: draft?.id === inv.id ? draft.copy : { subject: "Invoice " + inv.invoiceNumber, message: "" },
+    copy: draft?.id === inv.id ? draft.copy : inv.emailDefaults ?? { subject: "Invoice " + inv.invoiceNumber, message: "" },
     onChange: (copy: InvoiceCopy) => setDraft({ id: inv.id, copy }),
   };
   const balance = Math.max(0, Number(inv.totalAmount) - Number(inv.paidAmount));

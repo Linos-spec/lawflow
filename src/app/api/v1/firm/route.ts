@@ -4,6 +4,7 @@ import { getOrgFirmIds, unauthorizedResponse, forbiddenResponse } from "@/lib/au
 import { successResponse, errorResponse } from "@/lib/api/response";
 import { logAudit } from "@/lib/audit";
 import { normalizeInvoiceLogo } from "@/lib/invoice-logo";
+import { firmEmailFields } from "@/lib/invoice-copy";
 import { z } from "zod";
 
 export const runtime = "nodejs";
@@ -15,7 +16,7 @@ export async function GET() {
 
   const firm = await prisma.firm.findFirst({
     where: { id: ctx.firmId },
-    select: { id: true, name: true, email: true, phone: true, website: true, address: true, invoiceLogo: true, paymentInstructions: true, calendlyUrl: true, calendlyName: true, calendlyToken: true, aiModeEnabled: true, aiAutoCreateMatter: true, aiAutoGenerateTasks: true, aiAutoEngagementLetter: true,
+    select: { id: true, name: true, email: true, phone: true, website: true, address: true, invoiceLogo: true, paymentInstructions: true, invoiceEmailSubject: true, invoiceEmailMessage: true, calendlyUrl: true, calendlyName: true, calendlyToken: true, aiModeEnabled: true, aiAutoCreateMatter: true, aiAutoGenerateTasks: true, aiAutoEngagementLetter: true,
       deliveryConnected: true, deliveryApiEmail: true, deliveryPickupLine1: true, deliveryPickupLine2: true, deliveryPickupCity: true, deliveryPickupState: true, deliveryPickupPostal: true },
   });
   if (!firm) return errorResponse("Firm not found", 404);
@@ -26,6 +27,7 @@ export async function GET() {
 
 const updateSchema = z.object({
   invoiceLogo: z.string().max(2800000).regex(/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/).nullable().optional(),
+  ...firmEmailFields,
   paymentInstructions: z.string().trim().max(1000).nullable().optional(),
   aiModeEnabled: z.boolean().optional(),
   aiAutoCreateMatter: z.boolean().optional(),

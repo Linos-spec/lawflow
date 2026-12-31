@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { firmEmailFields } from "@/lib/invoice-copy";
 import { z } from "zod";
 import {
   getAuthSession,
@@ -21,6 +22,7 @@ const branding = z
     phone: z.string().trim().max(100),
     address: z.string().trim().max(500),
     website: z.string().trim().max(500),
+    ...firmEmailFields,
     paymentInstructions: z.string().trim().max(1000),
     invoiceLogo: z
       .string()

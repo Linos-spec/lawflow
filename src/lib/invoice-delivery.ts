@@ -23,6 +23,8 @@ export function loadInvoiceForDelivery(
           website: true,
           invoiceLogo: true,
           paymentInstructions: true,
+          invoiceEmailSubject: true,
+          invoiceEmailMessage: true,
         },
       },
       client: { select: { updatedAt: true, email: true, name: true } },

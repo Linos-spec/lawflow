@@ -318,6 +318,8 @@ model PasswordResetToken {
 model Firm {
   invoiceLogo String?
   paymentInstructions String?
+  invoiceEmailSubject String?
+  invoiceEmailMessage String?
   invoiceCounter Int @default(0)
   exportedAt DateTime?
   closureRequestedAt DateTime?

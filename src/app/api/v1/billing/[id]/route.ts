@@ -1,3 +1,4 @@
+import { resolveInvoiceCopy } from "@/lib/invoice-copy";
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { can } from "@/lib/rbac";
@@ -14,13 +15,18 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const record = await prisma.billingRecord.findFirst({
     where: { id, firmId: ctx.firmId },
     include: {
+      firm: { select: { invoiceEmailSubject: true, invoiceEmailMessage: true } },
       lineItems: { orderBy: { id: "asc" } },
       client: { select: { id: true, name: true, email: true, address: true, company: true } },
       case: { select: { id: true, title: true, caseNumber: true } },
     },
   });
   if (!record) return errorResponse("Invoice not found", 404);
-  return successResponse(record);
+  const { firm, ...invoice } = record;
+  return successResponse({
+    ...invoice,
+    emailDefaults: can(ctx.role, "billing.manage") ? resolveInvoiceCopy(firm, invoice.invoiceNumber) : undefined,
+  });
 }
 
 /** Update invoice status (e.g. mark sent / paid). */

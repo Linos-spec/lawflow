@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import { toast } from "sonner";
 import { useFirm } from "@/components/providers/firm-provider";
 import { DeliveryConnectionCard } from "@/components/delivery/delivery-connection-card";
+import { InvoiceCopyFields } from "@/components/invoice-copy-fields";
 import { InvoicePreview } from "@/components/settings/invoice-preview";
 import { AuditLogViewer } from "@/components/settings/audit-log-viewer";
 import { TeamRoles } from "@/components/settings/team-roles";
@@ -205,11 +206,11 @@ export default function SettingsPage() {
   }
 
   // ── Firm details (admin) ──
-  const [firmForm, setFirmForm] = useState({ name: "", email: "", address: "", phone: "", website: "", invoiceLogo: "", paymentInstructions: "" });
+  const [firmForm, setFirmForm] = useState({ name: "", email: "", address: "", phone: "", website: "", invoiceLogo: "", paymentInstructions: "", invoiceEmailSubject: "", invoiceEmailMessage: "" });
   const [readingLogo, setReadingLogo] = useState(false);
   const [savingFirm, setSavingFirm] = useState(false);
   useEffect(() => {
-    if (firm) setFirmForm({ name: firm.name || "", email: firm.email || "", address: firm.address || "", phone: firm.phone || "", website: firm.website || "", invoiceLogo: firm.invoiceLogo || "", paymentInstructions: firm.paymentInstructions || "" });
+    if (firm) setFirmForm({ name: firm.name || "", email: firm.email || "", address: firm.address || "", phone: firm.phone || "", website: firm.website || "", invoiceLogo: firm.invoiceLogo || "", paymentInstructions: firm.paymentInstructions || "", invoiceEmailSubject: firm.invoiceEmailSubject || "", invoiceEmailMessage: firm.invoiceEmailMessage || "" });
   }, [firm]);
   async function saveFirm() {
     if (!isAdmin || savingFirm) return;
@@ -223,6 +224,8 @@ export default function SettingsPage() {
           phone: firmForm.phone.trim() || null,
           address: firmForm.address.trim() || null,
           website: firmForm.website.trim() || null,
+          ...(firmForm.invoiceEmailSubject.trim() !== (firm?.invoiceEmailSubject || "") && {invoiceEmailSubject: firmForm.invoiceEmailSubject.trim() || null}),
+          ...(firmForm.invoiceEmailMessage.trim() !== (firm?.invoiceEmailMessage || "") && {invoiceEmailMessage: firmForm.invoiceEmailMessage.trim() || null}),
           ...(firmForm.invoiceLogo !== (firm?.invoiceLogo || "") && {invoiceLogo: firmForm.invoiceLogo || null}),
           ...(firmForm.paymentInstructions.trim() !== (firm?.paymentInstructions || "") && {paymentInstructions: firmForm.paymentInstructions.trim() || null}),
         }),
@@ -395,8 +398,15 @@ export default function SettingsPage() {
                 value={firmForm.paymentInstructions} onChange={(e) => setFirmForm(f => ({...f, paymentInstructions:e.target.value}))}/>
               <p className="text-sm">Use public payment directions only. Leave out passwords and private account details.</p>
             </section>
+            <section className="space-y-3" aria-label="Invoice email defaults">
+              <h3 className="font-semibold">Invoice email defaults</h3>
+              <p className="text-sm">You can edit these on each invoice. Use <code>{"{invoiceNumber}"}</code> in either field to insert the invoice number.</p>
+              <InvoiceCopyFields defaults disabled={!isAdmin || savingFirm}
+                copy={{ subject: firmForm.invoiceEmailSubject, message: firmForm.invoiceEmailMessage }}
+                onChange={({ subject, message }) => setFirmForm(f => ({ ...f, invoiceEmailSubject: subject, invoiceEmailMessage: message }))} />
+            </section>
             {isAdmin && firm && (
-              <InvoicePreview branding={firmForm} email={session?.user?.email || ""} disabled={savingFirm || readingLogo || !firmForm.name.trim()} />
+              <InvoicePreview branding={{...firmForm, invoiceEmailSubject: firmForm.invoiceEmailSubject.trim()}} email={session?.user?.email || ""} disabled={savingFirm || readingLogo || !firmForm.name.trim()} />
             )}
             {isAdmin && (
               <div className="flex justify-end pt-2">
