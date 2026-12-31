@@ -10,12 +10,17 @@ import { errorResponse, successResponse } from "@/lib/api/response";
 import { entitledOr402 } from "@/lib/entitlement";
 import { can } from "@/lib/rbac";
 import { invoicePdf } from "@/lib/invoice-pdf";
+import { invoiceCopy } from "@/lib/invoice-copy";
 import { invoiceMessage } from "@/lib/invoice-email";
 import { mailerConfigured, sendEmail } from "@/lib/mailer";
 
 const address = z.string().trim().email().max(254);
 const confirmation = z
-  .object({ recipient: address, updatedAt: z.string().datetime() })
+  .object({
+    copy: invoiceCopy.optional(),
+    recipient: address,
+    updatedAt: z.string().datetime(),
+  })
   .strict();
 
 export async function POST(
@@ -103,7 +108,7 @@ export async function POST(
     return {
       entry,
       mail: {
-        ...invoiceMessage(inv),
+        ...invoiceMessage(inv, body.data.copy),
         to: to.data,
         replyTo: reply.success ? reply.data : undefined,
       },

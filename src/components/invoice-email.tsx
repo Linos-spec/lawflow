@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  InvoiceCopyFields,
+  type CopyFields,
+} from "@/components/invoice-copy-fields";
 import { useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
@@ -8,7 +12,7 @@ import { toast } from "sonner";
 import { can } from "@/lib/rbac";
 import { formatCurrency } from "@/lib/utils";
 
-type Props = {
+type Props = CopyFields & {
   invoice: {
     id: string;
     invoiceNumber: string;
@@ -20,7 +24,13 @@ type Props = {
   disabled: boolean;
 };
 
-export function InvoiceEmail({ invoice, balance, disabled }: Props) {
+export function InvoiceEmail({
+  invoice,
+  balance,
+  disabled,
+  copy,
+  onChange,
+}: Props) {
   const { data } = useSession();
   const dialog = useRef<HTMLDialogElement>(null);
   const [sending, setSending] = useState(false);
@@ -40,7 +50,7 @@ export function InvoiceEmail({ invoice, balance, disabled }: Props) {
       const response = await fetch(`/api/v1/billing/${invoice.id}/email`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ recipient, updatedAt: invoice.updatedAt }),
+        body: JSON.stringify({ copy, recipient, updatedAt: invoice.updatedAt }),
       });
       const result = await response.json();
       if (!response.ok || !result.data?.accepted) {
@@ -86,6 +96,11 @@ export function InvoiceEmail({ invoice, balance, disabled }: Props) {
             <p>
               Send to {invoice.client?.name} at <strong>{recipient}</strong>?
             </p>
+            <InvoiceCopyFields
+              copy={copy}
+              onChange={onChange}
+              disabled={sending}
+            />
             <p>
               The email includes an itemized PDF attachment with a balance of{" "}
               <strong>{formatCurrency(balance)}</strong>. Internal notes and
@@ -113,7 +128,7 @@ export function InvoiceEmail({ invoice, balance, disabled }: Props) {
             <button
               type="button"
               className="lf-btn lf-btn-primary"
-              disabled={sending}
+              disabled={sending || !copy.subject.trim()}
               onClick={send}
             >
               {sending ? "Sending…" : "Send invoice"}

@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  InvoiceCopyFields,
+  type CopyFields,
+} from "@/components/invoice-copy-fields";
 import { useEffect, useRef, useState } from "react";
 import { Download, Eye, FileText, Loader2, Mail, Send, X } from "lucide-react";
 
@@ -13,21 +17,33 @@ type Preview = {
   pages: string[];
 };
 type Props = (
-  | { branding: Record<string, string>; invoice?: never }
   | {
+      branding: Record<string, string>;
+      invoice?: never;
+      copy?: never;
+      onChange?: never;
+    }
+  | (CopyFields & {
       branding?: never;
       invoice: {
         id: string;
         updatedAt: string;
         client: { email: string | null } | null;
       };
-    }
+    })
 ) & {
   email: string;
   disabled: boolean;
 };
 
-export function InvoicePreview({ branding, invoice, email, disabled }: Props) {
+export function InvoicePreview({
+  branding,
+  invoice,
+  email,
+  disabled,
+  copy,
+  onChange,
+}: Props) {
   const sameAddress =
     !!invoice &&
     !!email &&
@@ -68,6 +84,7 @@ export function InvoicePreview({ branding, invoice, email, disabled }: Props) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             action,
+            copy,
             branding: draft,
             updatedAt: invoice?.updatedAt,
             version: action === "send" ? sample?.version : undefined,
@@ -99,7 +116,14 @@ export function InvoicePreview({ branding, invoice, email, disabled }: Props) {
     <button
       type="button"
       className="lf-btn lf-btn-primary"
-      disabled={disabled || !!busy || !email || sameAddress || cooldown}
+      disabled={
+        (copy && !copy.subject.trim()) ||
+        disabled ||
+        !!busy ||
+        !email ||
+        sameAddress ||
+        cooldown
+      }
       onClick={() => run("send")}
     >
       {busy === "send" ? (
@@ -154,11 +178,22 @@ export function InvoicePreview({ branding, invoice, email, disabled }: Props) {
           )}
         </p>
       </div>
+      {invoice && (
+        <InvoiceCopyFields
+          copy={copy}
+          disabled={disabled || !!busy}
+          onChange={(next) => {
+            setSent(false);
+            setError("");
+            onChange(next);
+          }}
+        />
+      )}
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
           className="lf-btn lf-btn-outline"
-          disabled={disabled || !!busy}
+          disabled={disabled || !!busy || (copy && !copy.subject.trim())}
           onClick={() => run("preview")}
         >
           {busy === "preview" ? (

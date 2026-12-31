@@ -500,6 +500,10 @@ test("Firm workflows from intake to payment and invoice email", async ({
     const reviewPath = "billing/" + inv.id + "/test-invoice";
     const preview = { action: "preview", updatedAt: inv.updatedAt };
     const testCopy = { ...preview, action: "send", confirmAccount: email };
+    const custom = {
+      subject: "Your statement",
+      message: "Hello <team> & friends\nThank you for your time.",
+    };
     let testPdfText = "";
     await test.step("Actual invoice preview, PDF and private test copy", async () => {
       expect(
@@ -524,16 +528,34 @@ test("Firm workflows from intake to payment and invoice email", async ({
       await call("billing/unknown/test-invoice", "POST", preview, 404);
       const panel = page.getByRole("region", { name: "Review invoice" });
       await expect(panel).toContainText(email);
+      for (const copy of [
+        { ...custom, subject: "  " },
+        { ...custom, subject: "Hi\r\nBcc: other@example.invalid" },
+        { ...custom, message: "x".repeat(4001) },
+        { ...custom, to: recipient },
+      ]) {
+        await call(reviewPath, "POST", { ...preview, copy }, 400);
+        await call(path, "POST", { ...data, copy }, 400);
+      }
+      const subject = panel.getByLabel("Email subject");
+      await expect(subject).toHaveValue("Invoice " + inv.invoiceNumber);
+      await subject.fill(" ");
+      await expect(panel.getByText("Preview Invoice")).toBeDisabled();
+      await subject.fill(custom.subject);
+      await panel.getByLabel("Message (optional)").fill(custom.message);
       if (process.env.WORKSPACE_SHOTS)
         await page.screenshot({ path: "../individual-tools.png" });
       await panel.getByRole("button", { name: "Preview Invoice" }).click();
       const dialog = page.getByRole("dialog", { name: "Invoice preview" });
       await expect(dialog).toBeVisible({ timeout: 15000 });
+      await expect(dialog).toContainText(custom.subject);
       await expect(dialog).toContainText(recipient);
       await expect(dialog).toContainText(email);
       const body = dialog.frameLocator("iframe").locator("body");
       for (const item of [
         inv.invoiceNumber,
+        "Hello <team> & friends",
+        "Thank you for your time.",
         "Sample <Client>",
         "$200.00",
         "Review <draft>",
@@ -574,6 +596,21 @@ test("Firm workflows from intake to payment and invoice email", async ({
       expect(messages).toHaveLength(1);
       const copy = messages.shift()!;
       expect(copy.to).toEqual([email]);
+      // Nodemailer folds the Unicode review label across MIME encoded words.
+      const header = copy.raw
+        .replace(/\r\n[ \t]+/g, " ")
+        .match(/^Subject: (.+)$/im)![1];
+      const decoded = header
+        .replace(/\?= =\?UTF-8\?Q\?/gi, "")
+        .replace(/=\?UTF-8\?Q\?(.+?)\?=/gi, (_, word: string) =>
+          decodeURIComponent(word.replaceAll("_", " ").replaceAll("=", "%")),
+        );
+      expect(decoded).toBe("[TEST] " + custom.subject + " — Internal review");
+      expect(copy.body).toContain(
+        "Hello &lt;team&gt; &amp; friends<br>Thank you",
+      );
+      expect(testPdfText).not.toContain("Thank you for your time");
+      expect(testPdfText).not.toContain(custom.subject);
       expect(copy.body).toContain("Internal test copy only");
       expect(copy.body).not.toContain("Internal only");
       expect(copy.raw).toContain("Content-ID: <invoice-logo@linoscore.com>");
@@ -607,7 +644,6 @@ test("Firm workflows from intake to payment and invoice email", async ({
         { ...data, updatedAt: "2020-01-01T00:00:00.000Z" },
         409,
       );
-      await page.goto("/billing/" + inv.id);
       await page.setViewportSize({ width: 320, height: 830 });
       const emailButton = page.getByRole("button", {
         name: "Email invoice",
@@ -617,6 +653,12 @@ test("Firm workflows from intake to payment and invoice email", async ({
       const dialog = page.getByRole("dialog");
       await expect(dialog).toContainText(recipient);
       await expect(dialog).toContainText("PDF attachment");
+      await expect(dialog.getByLabel("Email subject")).toHaveValue(
+        custom.subject,
+      );
+      await expect(dialog.getByLabel("Message (optional)")).toHaveValue(
+        custom.message,
+      );
       expect(await dialog.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(
         true,
       );
@@ -639,6 +681,10 @@ test("Firm workflows from intake to payment and invoice email", async ({
       );
       expect(attachment.total).toBe(1);
       expect(attachment.text).toBe(testPdfText);
+      expect(mail.raw).toContain("Subject: " + custom.subject);
+      expect(mail.body).toContain(
+        "Hello &lt;team&gt; &amp; friends<br>Thank you",
+      );
       expect(mail.body).not.toContain("Internal test copy only");
       expect(attachment.text).toContain("Review <draft>");
       expect(attachment.text).toContain("$200.00");

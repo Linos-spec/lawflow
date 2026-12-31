@@ -9,6 +9,7 @@ import { entitledOr402 } from "@/lib/entitlement";
 import { can } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { loadInvoiceForDelivery } from "@/lib/invoice-delivery";
+import { invoiceCopy } from "@/lib/invoice-copy";
 import { invoiceMessage } from "@/lib/invoice-email";
 import { invoicePdf } from "@/lib/invoice-pdf";
 import { previewResponse, sendTestCopy } from "@/lib/invoice-preview";
@@ -19,11 +20,18 @@ export const runtime = "nodejs";
 const updatedAt = z.string().datetime();
 const address = z.string().trim().email().max(254);
 const schema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("preview"), updatedAt }).strict(),
+  z
+    .object({
+      action: z.literal("preview"),
+      copy: invoiceCopy.optional(),
+      updatedAt,
+    })
+    .strict(),
   z
     .object({
       action: z.literal("send"),
       updatedAt,
+      copy: invoiceCopy.optional(),
       confirmAccount: address,
       version: z.string().max(120).optional(),
     })
@@ -79,7 +87,7 @@ export async function POST(
     if (!mailerConfigured())
       return errorResponse("Outgoing email is not configured.", 503);
   }
-  const message = invoiceMessage(inv);
+  const message = invoiceMessage(inv, input.copy);
   const file = await invoicePdf(message.pdf).catch(() => null);
   if (!file)
     return errorResponse("Could not prepare this PDF. No email was sent.", 500);

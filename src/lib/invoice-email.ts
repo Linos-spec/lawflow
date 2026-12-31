@@ -1,3 +1,4 @@
+import type { InvoiceCopy } from "./invoice-copy";
 import type { BillingRecord, BillingLineItem } from "@prisma/client";
 import { formatCurrency, formatDate } from "./utils";
 
@@ -31,6 +32,7 @@ export function invoiceMessage(
     };
     client: { name: string };
   },
+  copy?: InvoiceCopy,
 ) {
   const subject = "Invoice " + inv.invoiceNumber.replace(/[\r\n]/g, " ");
   const money = (value: BillingRecord["totalAmount"]) =>
@@ -75,6 +77,7 @@ export function invoiceMessage(
     intro[0],
     ...contact,
     "",
+    ...(copy?.message ? [copy.message, ""] : []),
     ...intro.slice(1),
     "",
     ...[headings, ...lines, ...summary].map((r) => r.join(" | ")),
@@ -86,6 +89,7 @@ export function invoiceMessage(
       <strong style="font-size:21px">${escape(inv.firm.name)}</strong>
       <div style="font-size:13px;color:#495f74;line-height:1.6;overflow-wrap:anywhere">${contact.map(escape).join("<br>")}</div>
     </div>
+    ${copy?.message ? '<p style="line-height:1.6;overflow-wrap:anywhere">' + escape(copy.message).replace(/\n/g, "<br>") + "</p>" : ""}
     <h2>${escape(subject)}</h2><p>${intro.slice(2).map(escape).join("<br>")}</p>
     <table width="100%" cellpadding="6" style="border-collapse:collapse;font-size:14px">
     <thead><tr style="background:#edf3fa">${headings.map((h, i) => `<th align="${i ? "right" : "left"}">${h}</th>`).join("")}</tr></thead>
@@ -104,7 +108,7 @@ export function invoiceMessage(
       ]
     : [];
   return {
-    subject,
+    subject: copy?.subject ?? subject,
     html,
     text,
     inlineLogo,

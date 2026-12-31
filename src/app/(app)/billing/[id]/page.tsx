@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { useParams } from "next/navigation";
+import type { InvoiceCopy } from "@/lib/invoice-copy";
 import { InvoicePreview } from "@/components/settings/invoice-preview";
 import { InvoiceEmail } from "@/components/invoice-email";
 import { can } from "@/lib/rbac";
@@ -34,6 +35,7 @@ export default function InvoiceDetailPage() {
 
   const { firm } = useFirm();
   const [inv, setInv] = useState<Invoice | null>(null);
+  const [draft, setDraft] = useState<{ id: string; copy: InvoiceCopy } | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
@@ -64,6 +66,10 @@ export default function InvoiceDetailPage() {
     </div>
   );
 
+  const fields = {
+    copy: draft?.id === inv.id ? draft.copy : { subject: "Invoice " + inv.invoiceNumber, message: "" },
+    onChange: (copy: InvoiceCopy) => setDraft({ id: inv.id, copy }),
+  };
   const balance = Math.max(0, Number(inv.totalAmount) - Number(inv.paidAmount));
   const ss = statusStyle[inv.paymentStatus] || statusStyle.UNPAID;
 
@@ -76,14 +82,14 @@ export default function InvoiceDetailPage() {
       <div className="no-print" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem", flexWrap: "wrap", gap: "0.5rem" }}>
         <Link href="/billing" style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--text-muted)", textDecoration: "none", fontSize: "0.9rem" }}><ArrowLeft style={{ width: 18, height: 18 }} /> Back to Billing</Link>
         <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-          <InvoiceEmail key={inv.id} invoice={inv} balance={balance} disabled={busy}/>
+          <InvoiceEmail {...fields} key={inv.id} invoice={inv} balance={balance} disabled={busy}/>
           {can(session?.user.role, "billing.manage") && inv.paymentStatus !== "PAID" && inv.paymentStatus !== "VOID" && <button onClick={() => setStatus("PAID")} disabled={busy} className="lf-btn lf-btn-outline" style={{ padding: "0.5rem 0.9rem" }}><Check style={{ width: 15, height: 15 }} /> Mark paid</button>}
           <button onClick={() => window.print()} className="lf-btn lf-btn-gold" style={{ padding: "0.5rem 0.9rem" }}><Printer style={{ width: 15, height: 15 }} /> Print / Save PDF</button>
         </div>
       </div>
 
       {can(session?.user.role, "billing.manage") && inv.paymentStatus !== "VOID" && (
-        <InvoicePreview key={inv.id} invoice={inv} email={session?.user.email || ""} disabled={busy} />
+        <InvoicePreview {...fields} key={inv.id} invoice={inv} email={session?.user.email || ""} disabled={busy} />
       )}
 
       {/* Invoice document */}
