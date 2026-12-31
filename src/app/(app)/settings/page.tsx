@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import { toast } from "sonner";
 import { useFirm } from "@/components/providers/firm-provider";
 import { DeliveryConnectionCard } from "@/components/delivery/delivery-connection-card";
+import { InvoicePreview } from "@/components/settings/invoice-preview";
 import { AuditLogViewer } from "@/components/settings/audit-log-viewer";
 import { TeamRoles } from "@/components/settings/team-roles";
 import { BillingPanel } from "@/components/settings/billing-panel";
@@ -394,6 +395,9 @@ export default function SettingsPage() {
                 value={firmForm.paymentInstructions} onChange={(e) => setFirmForm(f => ({...f, paymentInstructions:e.target.value}))}/>
               <p className="text-sm">Use public payment directions only. Leave out passwords and private account details.</p>
             </section>
+            {isAdmin && firm && (
+              <InvoicePreview branding={firmForm} email={session?.user?.email || ""} disabled={savingFirm || readingLogo || !firmForm.name.trim()} />
+            )}
             {isAdmin && (
               <div className="flex justify-end pt-2">
                 <button className="lf-btn lf-btn-gold" type="button" onClick={saveFirm} disabled={savingFirm || readingLogo || !firmForm.name.trim()}>

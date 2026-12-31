@@ -820,3 +820,54 @@
 .invoice-email [role="alert"] {
   color: var(--danger);
 }
+
+.sample-invoice-tools {
+  padding: 1rem;
+  background: #f3f7fc;
+  border: 1px solid #d6e3f1;
+  border-radius: 10px;
+  color: #102640;
+  overflow-wrap: anywhere;
+}
+.sample-invoice-tools > p { margin: .45rem 0 .8rem; font-size: .875rem; }
+.sample-invoice-dialog {
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  width: min(760px, 96vw);
+  height: min(900px, 94dvh);
+  max-width: 96vw;
+  max-height: 94dvh;
+  color: #102640;
+  background: white;
+  box-shadow: 0 18px 70px #071a3640;
+}
+.sample-invoice-dialog[open] { display: flex; flex-direction: column; }
+.sample-invoice-dialog::backdrop { background: #091e36a6; }
+.sample-invoice-dialog header, .sample-invoice-dialog footer { padding: 12px 18px; }
+.sample-invoice-dialog header { border-bottom: 1px solid #d6e3f1; }
+.sample-invoice-dialog h2 { font-size: 1.1rem; font-weight: 700; }
+.sample-invoice-dialog header button, .sample-invoice-dialog header a {
+  display: inline-flex; align-items: center; gap: 6px; border-radius: 6px;
+  font-size: 14px; font-weight: 600; padding: 8px; color: #245384;
+}
+.sample-invoice-dialog header a { margin-left: auto; }
+.sample-invoice-dialog header button[aria-pressed=true] { background:#e3effc; color:#114c91; }
+.sample-invoice-dialog footer {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+  gap:10px; border-top:1px solid #d6e3f1; font-size:14px;
+}
+.sample-invoice-dialog footer div { min-width:0; flex:1 1 230px; }
+.sample-invoice-dialog .sample-pages { flex:1; min-height:0; overflow:auto; background:#e6edf6; padding:10px; }
+.sample-invoice-dialog .sample-pages img { width:100%; margin:0 auto 10px; box-shadow:0 1px 6px #10264022; }
+.sample-invoice-dialog .sample-email {
+  flex:1; min-height:0; display:flex; flex-direction:column;
+  padding:12px 14px; font-size:14px;
+}
+.sample-invoice-dialog iframe { flex:1; min-height:0; width:100%; border:none; margin-top:8px; }
+@media (max-width:480px) {
+  .sample-invoice-dialog header, .sample-invoice-dialog footer, .sample-invoice-dialog .sample-email { padding:8px; }
+  .sample-invoice-dialog header button, .sample-invoice-dialog header a { font-size:13px; padding:6px; gap:4px; }
+  .sample-invoice-tools .lf-btn { width:100%; justify-content:center; }
+}

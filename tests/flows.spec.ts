@@ -32,8 +32,9 @@ async function readInvoicePdf(raw: string, number: string, sample: string) {
     for (const item of [
       number,
       "Example & Partners",
-      "Sample <Client>",
-      "Apr 2, 2030",
+      ...(number === "TEST-1042"
+        ? ["Jordan Ellis", "no payment required", "$500.00"]
+        : ["Sample <Client>", "Apr 2, 2030"]),
       "Balance due",
       "firm@example.invalid",
       "555-0101",
@@ -180,17 +181,104 @@ test("Firm workflows from intake to payment and invoice email", async ({
       })
         .png()
         .toBuffer();
-      await page
-        .locator("#invoice-logo")
-        .setInputFiles({
-          name: "sample.png",
-          mimeType: "image/png",
-          buffer: logo,
-        });
+      await page.locator("#invoice-logo").setInputFiles({
+        name: "sample.png",
+        mimeType: "image/png",
+        buffer: logo,
+      });
       await expect(page.getByAltText("Invoice logo preview")).toBeVisible();
       await page
         .locator("#payment-instructions")
         .fill("Include the invoice number\nAsk our team <billing>.");
+      await test.step("Unsaved branding, email and PDF preview, test delivery and retry", async () => {
+        const endpoint = "/api/v1/firm/test-invoice";
+        const sample = {
+          action: "send",
+          confirmAccount: email,
+          branding: {
+            name: firm.name,
+            email: firm.email,
+            phone: "",
+            address: "",
+            website: "",
+            paymentInstructions: "",
+            invoiceLogo: "",
+          },
+        };
+        expect((await request.post(endpoint, { data: sample })).status()).toBe(
+          401,
+        );
+        for (const [data, status] of [
+          [{ ...sample, confirmAccount: "another@example.invalid" }, 409],
+          [{ ...sample, to: "another@example.invalid" }, 400],
+          [
+            {
+              ...sample,
+              branding: {
+                ...sample.branding,
+                invoiceLogo: "data:image/png;base64,AAAA",
+              },
+            },
+            400,
+          ],
+        ] as const)
+          expect((await api.post(endpoint, { data })).status()).toBe(status);
+        await expect(
+          page.getByRole("button", { name: "Send Test Invoice" }),
+        ).toBeVisible();
+        const dialog = page.getByRole("dialog", { name: "Invoice preview" });
+        await page.getByRole("button", { name: "Preview Invoice" }).click();
+        await expect(dialog).toBeVisible({ timeout: 15000 });
+        const frame = dialog.frameLocator("iframe");
+        await expect(frame.locator("body")).toContainText(
+          "Ask our team <billing>.",
+        );
+        await expect(frame.locator("body")).toContainText("$500.00");
+        await expect(frame.getByAltText("Firm logo")).toBeVisible();
+        await expect(dialog).toContainText(email);
+        if (process.env.WORKSPACE_SHOTS)
+          await page.screenshot({ path: "../preview-email.png" });
+        await page.setViewportSize({ width: 360, height: 800 });
+        await dialog.getByRole("button", { name: "PDF", exact: true }).click();
+        await expect(
+          dialog.getByAltText("Sample invoice page 1"),
+        ).toBeVisible();
+        expect(
+          await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+        ).toBe(true);
+        if (process.env.WORKSPACE_SHOTS)
+          await page.screenshot({ path: "../preview-mobile.png" });
+        const downloadPromise = page.waitForEvent("download");
+        await dialog.getByText("Download PDF").click();
+        const file = await downloadPromise;
+        expect(file.suggestedFilename()).toBe("Invoice-TEST-1042.pdf");
+        expect(await file.failure()).toBeNull();
+        expect(messages).toHaveLength(0);
+        reject = true;
+        await dialog.getByRole("button", { name: "Send Test Invoice" }).click();
+        await expect(dialog.getByRole("alert")).toBeVisible();
+        reject = false;
+        await dialog.getByRole("button", { name: "Send Test Invoice" }).click();
+        await expect(dialog.getByRole("status")).toContainText(email);
+        expect(messages).toHaveLength(1);
+        const mail = messages.shift()!;
+        expect(mail.to).toEqual([email]);
+        expect(mail.raw).toContain("Content-ID: <invoice-logo@linoscore.com>");
+        expect(mail.body).toContain("Ask our team &lt;billing&gt;");
+        await readInvoicePdf(mail.raw, "TEST-1042", "Invoice-test");
+        expect((await api.post(endpoint, { data: sample })).status()).toBe(429);
+        expect(messages).toHaveLength(0);
+        expect(await db.billingRecord.count({ where: { firmId } })).toBe(0);
+        expect(await db.client.count({ where: { firmId } })).toBe(0);
+        const unchanged = await db.firm.findUniqueOrThrow({
+          where: { id: firmId },
+        });
+        expect(unchanged.invoiceCounter).toBe(firm.invoiceCounter);
+        expect(unchanged.invoiceLogo).toBeNull();
+        expect(unchanged.paymentInstructions).toBeNull();
+        await dialog.getByRole("button", { name: "Close preview" }).click();
+        await page.setViewportSize({ width: 1280, height: 800 });
+      });
       await page.getByRole("button", { name: "Save Changes" }).click();
       await expect(page.getByText("Firm details saved")).toBeVisible();
       expect((await call("firm")).invoiceLogo).toMatch(/^data:image\/png/);
@@ -727,6 +815,7 @@ test("Firm workflows from intake to payment and invoice email", async ({
       where: { id: actor.id },
       data: { role: "PARALEGAL" },
     });
+    await call("firm/test-invoice", "POST", { action: "send" }, 403);
     await call(path, "POST", data, 403);
     await call("billing/" + inv.id, "PATCH", { paymentStatus: "PAID" }, 403);
     await call("firm", "PATCH", { name: "Should not change" }, 403);

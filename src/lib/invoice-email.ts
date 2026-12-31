@@ -12,8 +12,14 @@ function escape(value: string) {
 
 // Explicit allowlist. Never include internal notes, case details or portal links.
 export function invoiceMessage(
-  inv: BillingRecord & {
-    lineItems: BillingLineItem[];
+  inv: Pick<
+    BillingRecord,
+    "invoiceNumber" | "issueDate" | "dueDate" | "totalAmount" | "paidAmount"
+  > & {
+    lineItems: Pick<
+      BillingLineItem,
+      "description" | "quantity" | "rate" | "amount"
+    >[];
     firm: {
       name: string;
       address?: string | null;
@@ -82,8 +88,8 @@ export function invoiceMessage(
     </div>
     <h2>${escape(subject)}</h2><p>${intro.slice(2).map(escape).join("<br>")}</p>
     <table width="100%" cellpadding="6" style="border-collapse:collapse;font-size:14px">
-    <thead><tr style="background:#edf3fa">${headings.map((h,i) => `<th align="${i ? "right" : "left"}">${h}</th>`).join("")}</tr></thead>
-    <tbody>${lines.map((r) => `<tr>${r.map((v,i) => `<td style="border-bottom:1px solid #dce4ee;${i ? "white-space:nowrap;text-align:right" : "overflow-wrap:anywhere"}">${escape(v)}</td>`).join("")}</tr>`).join("")}
+    <thead><tr style="background:#edf3fa">${headings.map((h, i) => `<th align="${i ? "right" : "left"}">${h}</th>`).join("")}</tr></thead>
+    <tbody>${lines.map((r) => `<tr>${r.map((v, i) => `<td style="border-bottom:1px solid #dce4ee;${i ? "white-space:nowrap;text-align:right" : "overflow-wrap:anywhere"}">${escape(v)}</td>`).join("")}</tr>`).join("")}
     ${summary.map(([label, value]) => `<tr><th colspan="3" align="right">${label}</th><td style="white-space:nowrap;text-align:right">${value}</td></tr>`).join("")}</tbody></table>
     ${payment ? `<div style="padding:16px;margin-top:20px;background:#edf3fa;border-left:3px solid #c79842;line-height:1.5;overflow-wrap:anywhere"><strong>Payment instructions</strong><br>${escape(payment).replace(/\r?\n/g, "<br>")}</div>` : ""}
     </div>`;
