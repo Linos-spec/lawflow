@@ -497,6 +497,100 @@ test("Firm workflows from intake to payment and invoice email", async ({
     expect(Number(inv.totalAmount)).toBe(200);
     const path = "billing/" + inv.id + "/email";
     const data = { recipient, updatedAt: inv.updatedAt };
+    const reviewPath = "billing/" + inv.id + "/test-invoice";
+    const preview = { action: "preview", updatedAt: inv.updatedAt };
+    const testCopy = { ...preview, action: "send", confirmAccount: email };
+    let testPdfText = "";
+    await test.step("Actual invoice preview, PDF and private test copy", async () => {
+      expect(
+        (
+          await request.post("/api/v1/" + reviewPath, { data: preview })
+        ).status(),
+      ).toBe(401);
+      await call(
+        reviewPath,
+        "POST",
+        { ...testCopy, confirmAccount: recipient },
+        409,
+      );
+      await call(reviewPath, "POST", { ...testCopy, to: recipient }, 400);
+      await call(
+        reviewPath,
+        "POST",
+        { ...preview, updatedAt: "2020-01-01T00:00:00.000Z" },
+        409,
+      );
+      await call(reviewPath, "POST", { ...testCopy, version: "stale" }, 409);
+      await call("billing/unknown/test-invoice", "POST", preview, 404);
+      const panel = page.getByRole("region", { name: "Review invoice" });
+      await expect(panel).toContainText(email);
+      if (process.env.WORKSPACE_SHOTS)
+        await page.screenshot({ path: "../individual-tools.png" });
+      await panel.getByRole("button", { name: "Preview Invoice" }).click();
+      const dialog = page.getByRole("dialog", { name: "Invoice preview" });
+      await expect(dialog).toBeVisible({ timeout: 15000 });
+      await expect(dialog).toContainText(recipient);
+      await expect(dialog).toContainText(email);
+      const body = dialog.frameLocator("iframe").locator("body");
+      for (const item of [
+        inv.invoiceNumber,
+        "Sample <Client>",
+        "$200.00",
+        "Review <draft>",
+        "Include the invoice number",
+      ])
+        await expect(body).toContainText(item);
+      await expect(body).not.toContainText("Internal only");
+      await expect(body).not.toContainText("Private case notes");
+      await page.setViewportSize({ width: 360, height: 800 });
+      await dialog.getByRole("button", { name: "PDF", exact: true }).click();
+      await expect(dialog.getByAltText("Invoice page 1")).toBeVisible();
+      if (process.env.WORKSPACE_SHOTS)
+        await page.screenshot({ path: "../individual-pdf.png" });
+      const download = page.waitForEvent("download");
+      await dialog.getByText("Download PDF").click();
+      const file = await download;
+      expect(file.suggestedFilename()).toBe(
+        "Invoice-" + inv.invoiceNumber + ".pdf",
+      );
+      const pdf = new PDFParse({
+        data: new Uint8Array(
+          await (await import("node:fs/promises")).readFile(await file.path()),
+        ),
+      });
+      try {
+        testPdfText = (await pdf.getText()).text;
+      } finally {
+        await pdf.destroy();
+      }
+      expect(messages).toHaveLength(0);
+      reject = true;
+      await dialog.getByRole("button", { name: "Send Test Invoice" }).click();
+      await expect(dialog.getByRole("alert")).toBeVisible();
+      reject = false;
+      await dialog.getByRole("button", { name: "Send Test Invoice" }).click();
+      await expect(dialog.getByRole("status")).toContainText(email);
+      await call(reviewPath, "POST", testCopy, 429);
+      expect(messages).toHaveLength(1);
+      const copy = messages.shift()!;
+      expect(copy.to).toEqual([email]);
+      expect(copy.body).toContain("Internal test copy only");
+      expect(copy.body).not.toContain("Internal only");
+      expect(copy.raw).toContain("Content-ID: <invoice-logo@linoscore.com>");
+      const sent = await readInvoicePdf(
+        copy.raw,
+        inv.invoiceNumber,
+        "Invoice-private-copy",
+      );
+      expect(sent.text).toBe(testPdfText);
+      expect(await call("billing/" + inv.id)).toEqual(inv);
+      await dialog.getByRole("button", { name: "Close preview" }).click();
+      expect(
+        await db.auditLog.count({
+          where: { firmId, entityId: inv.id, action: "invoice.test.accepted" },
+        }),
+      ).toBe(1);
+    });
     await test.step("Recipient confirmation, failure, retry, SMTP delivery and repeat prevention", async () => {
       expect((await request.post("/api/v1/" + path, { data })).status()).toBe(
         401,
@@ -544,6 +638,8 @@ test("Firm workflows from intake to payment and invoice email", async ({
         "Invoice-example",
       );
       expect(attachment.total).toBe(1);
+      expect(attachment.text).toBe(testPdfText);
+      expect(mail.body).not.toContain("Internal test copy only");
       expect(attachment.text).toContain("Review <draft>");
       expect(attachment.text).toContain("$200.00");
       expect(mail.raw).toContain("Content-ID: <invoice-logo@linoscore.com>");
@@ -591,6 +687,13 @@ test("Firm workflows from intake to payment and invoice email", async ({
         another.invoiceNumber,
         "Invoice-multipage",
       );
+      const review = await call(
+        "billing/" + another.id + "/test-invoice",
+        "POST",
+        { ...preview, updatedAt: another.updatedAt },
+        200,
+      );
+      expect(review.pages).toHaveLength(3);
       expect(multi.total).toBe(3);
       expect(multi.text.match(/Résumé review /g)).toHaveLength(42);
       expect(multi.text.match(/supporting material/g)).toHaveLength(42);
@@ -600,6 +703,12 @@ test("Firm workflows from intake to payment and invoice email", async ({
       const voided = await call("billing/" + another.id, "PATCH", {
         paymentStatus: "VOID",
       });
+      await call(
+        "billing/" + another.id + "/test-invoice",
+        "POST",
+        { ...testCopy, updatedAt: voided.updatedAt },
+        409,
+      );
       await call(
         "billing/" + another.id,
         "PATCH",
@@ -631,6 +740,9 @@ test("Firm workflows from intake to payment and invoice email", async ({
         data: { email: null },
       });
       await call(path, "POST", data, 422);
+      expect((await call(reviewPath, "POST", preview, 200)).subject).toContain(
+        inv.invoiceNumber,
+      );
       await page.reload();
       await page
         .getByRole("button", { name: "Email invoice", exact: true })
@@ -815,6 +927,8 @@ test("Firm workflows from intake to payment and invoice email", async ({
       where: { id: actor.id },
       data: { role: "PARALEGAL" },
     });
+    await call(reviewPath, "POST", preview, 403);
+    await call(reviewPath, "POST", testCopy, 403);
     await call("firm/test-invoice", "POST", { action: "send" }, 403);
     await call(path, "POST", data, 403);
     await call("billing/" + inv.id, "PATCH", { paymentStatus: "PAID" }, 403);

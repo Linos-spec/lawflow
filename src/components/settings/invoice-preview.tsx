@@ -4,20 +4,34 @@ import { useEffect, useRef, useState } from "react";
 import { Download, Eye, FileText, Loader2, Mail, Send, X } from "lucide-react";
 
 type Preview = {
-  draft: Record<string, string>;
+  draft?: Record<string, string>;
+  version?: string;
   subject: string;
   html: string;
   filename: string;
   pdf: string;
   pages: string[];
 };
-type Props = {
-  branding: Record<string, string>;
+type Props = (
+  | { branding: Record<string, string>; invoice?: never }
+  | {
+      branding?: never;
+      invoice: {
+        id: string;
+        updatedAt: string;
+        client: { email: string | null } | null;
+      };
+    }
+) & {
   email: string;
   disabled: boolean;
 };
 
-export function InvoicePreview({ branding, email, disabled }: Props) {
+export function InvoicePreview({ branding, invoice, email, disabled }: Props) {
+  const sameAddress =
+    !!invoice &&
+    !!email &&
+    email.trim().toLowerCase() === invoice.client?.email?.trim().toLowerCase();
   const dialog = useRef<HTMLDialogElement>(null);
   const [sample, setSample] = useState<Preview | null>(null);
   const [pdf, setPdf] = useState(false);
@@ -41,24 +55,30 @@ export function InvoicePreview({ branding, email, disabled }: Props) {
     setError("");
     setSent(false);
     // A test sent from the dialog should match the exact draft previewed.
-    const draft = sample?.draft ?? {
-      ...branding,
-      email: branding.email.trim(),
-    };
+    const draft =
+      sample?.draft ??
+      (branding ? { ...branding, email: branding.email.trim() } : undefined);
     try {
-      const res = await fetch("/api/v1/firm/test-invoice", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action,
-          branding: draft,
-          confirmAccount: action === "send" ? email : undefined,
-        }),
-      });
+      const res = await fetch(
+        invoice
+          ? `/api/v1/billing/${invoice.id}/test-invoice`
+          : "/api/v1/firm/test-invoice",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action,
+            branding: draft,
+            updatedAt: invoice?.updatedAt,
+            version: action === "send" ? sample?.version : undefined,
+            confirmAccount: action === "send" ? email : undefined,
+          }),
+        },
+      );
       const result = await res.json().catch(() => null);
       if (!res.ok || !result?.success)
         throw new Error(
-          result?.error || "Could not process the sample. Please try again.",
+          result?.error || "Could not process the invoice. Please try again.",
         );
       if (action === "send") {
         setSent(true);
@@ -69,7 +89,7 @@ export function InvoicePreview({ branding, email, disabled }: Props) {
       }
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Could not prepare a sample.",
+        err instanceof Error ? err.message : "Could not prepare the invoice.",
       );
     } finally {
       setBusy(null);
@@ -79,7 +99,7 @@ export function InvoicePreview({ branding, email, disabled }: Props) {
     <button
       type="button"
       className="lf-btn lf-btn-primary"
-      disabled={disabled || !!busy || !email || cooldown}
+      disabled={disabled || !!busy || !email || sameAddress || cooldown}
       onClick={() => run("send")}
     >
       {busy === "send" ? (
@@ -104,12 +124,36 @@ export function InvoicePreview({ branding, email, disabled }: Props) {
     </p>
   ) : null;
   return (
-    <section className="sample-invoice-tools" aria-label="Test invoice">
-      <h3 className="font-semibold">Preview your invoice</h3>
-      <p>
-        Uses the details above, including unsaved changes. A test goes only to{" "}
-        <strong>{email}</strong>. No client is billed.
-      </p>
+    <section
+      className={
+        invoice
+          ? "sample-invoice-tools invoice-review no-print"
+          : "sample-invoice-tools"
+      }
+      aria-label={invoice ? "Review invoice" : "Test invoice"}
+    >
+      <div>
+        <h3 className="font-semibold">
+          {invoice ? "Review before sending" : "Preview your invoice"}
+        </h3>
+        <p>
+          {invoice ? (
+            sameAddress ? (
+              "Your email matches the client’s address. Preview only."
+            ) : (
+              <>
+                Test copies include client details and go only to{" "}
+                <strong>{email}</strong>.
+              </>
+            )
+          ) : (
+            <>
+              Uses the details above, including unsaved changes. A test goes
+              only to <strong>{email}</strong>. No client is billed.
+            </>
+          )}
+        </p>
+      </div>
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
@@ -180,7 +224,10 @@ export function InvoicePreview({ branding, email, disabled }: Props) {
                     <img
                       key={i}
                       src={src}
-                      alt={"Sample invoice page " + (i + 1)}
+                      alt={
+                        (invoice ? "Invoice page " : "Sample invoice page ") +
+                        (i + 1)
+                      }
                     />
                   ))
                 ) : (
@@ -189,9 +236,15 @@ export function InvoicePreview({ branding, email, disabled }: Props) {
               </div>
             ) : (
               <div className="sample-email">
+                {invoice && (
+                  <p className="text-sm">
+                    Client email •{" "}
+                    {invoice.client?.email?.trim() || "No email on file"}
+                  </p>
+                )}
                 <strong>{sample.subject}</strong>
                 <iframe
-                  title="Test invoice email"
+                  title={invoice ? "Invoice email" : "Test invoice email"}
                   sandbox=""
                   srcDoc={
                     '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; img-src data:; style-src &#39;unsafe-inline&#39;"><style>body{overflow-wrap:anywhere} @media(max-width:400px){td,th{padding:4px 2px;font-size:12px}}</style>' +
@@ -204,7 +257,9 @@ export function InvoicePreview({ branding, email, disabled }: Props) {
               <div>
                 {status || (
                   <p>
-                    Test recipient
+                    {sameAddress
+                      ? "Test unavailable • client address"
+                      : "Test recipient"}
                     <br />
                     <strong>{email}</strong>
                   </p>

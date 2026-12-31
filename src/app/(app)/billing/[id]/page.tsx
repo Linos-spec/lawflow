@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { useParams } from "next/navigation";
+import { InvoicePreview } from "@/components/settings/invoice-preview";
 import { InvoiceEmail } from "@/components/invoice-email";
 import { can } from "@/lib/rbac";
 import { useSession } from "next-auth/react";
@@ -80,6 +81,10 @@ export default function InvoiceDetailPage() {
           <button onClick={() => window.print()} className="lf-btn lf-btn-gold" style={{ padding: "0.5rem 0.9rem" }}><Printer style={{ width: 15, height: 15 }} /> Print / Save PDF</button>
         </div>
       </div>
+
+      {can(session?.user.role, "billing.manage") && inv.paymentStatus !== "VOID" && (
+        <InvoicePreview key={inv.id} invoice={inv} email={session?.user.email || ""} disabled={busy} />
+      )}
 
       {/* Invoice document */}
       <div id="invoice" className="lf-card" style={{ maxWidth: 800, margin: "0 auto", padding: "2.25rem" }}>

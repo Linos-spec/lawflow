@@ -5,12 +5,12 @@ import {
   unauthorizedResponse,
   forbiddenResponse,
 } from "@/lib/auth-guard";
-import { errorResponse, successResponse } from "@/lib/api/response";
-import { prisma } from "@/lib/prisma";
+import { errorResponse } from "@/lib/api/response";
+import { previewResponse, sendTestCopy } from "@/lib/invoice-preview";
 import { normalizeInvoiceLogo } from "@/lib/invoice-logo";
 import { invoiceMessage } from "@/lib/invoice-email";
 import { invoicePdf } from "@/lib/invoice-pdf";
-import { mailerConfigured, sendEmail } from "@/lib/mailer";
+import { mailerConfigured } from "@/lib/mailer";
 
 export const runtime = "nodejs";
 
@@ -74,21 +74,6 @@ async function sample(firm: z.infer<typeof branding>) {
   };
 }
 
-async function renderPages(content: Buffer) {
-  const { PDFParse } = await import("pdf-parse");
-  const parser = new PDFParse({ data: new Uint8Array(content) });
-  try {
-    const result = await parser.getScreenshot({
-      desiredWidth: 1150,
-      imageDataUrl: true,
-      imageBuffer: false,
-    });
-    return result.pages.map((p) => p.dataUrl);
-  } finally {
-    await parser.destroy();
-  }
-}
-
 export async function POST(req: Request) {
   const session = await getAuthSession();
   if (!session?.user.firmId) return unauthorizedResponse();
@@ -128,73 +113,11 @@ export async function POST(req: Request) {
       "Could not prepare the sample invoice. Check your details and try again.",
       500,
     );
-  const { subject, html, text, inlineLogo, file } = message;
-  if (input.data.action === "preview") {
-    const pages = await renderPages(file.content).catch(() => []);
-    const res = successResponse({
-      subject,
-      html: html.replace(
-        'src="cid:invoice-logo@linoscore.com"',
-        () => 'src="' + firm.invoiceLogo + '"',
-      ),
-      pages,
-      pdf: file.content.toString("base64"),
-      filename: file.filename,
-    });
-    res.headers.set("Cache-Control", "private, no-store");
-    return res;
-  }
-  // Reserve one send per administrator across tabs and web instances.
-  const reservation = await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
-    const recent = await tx.auditLog.findFirst({
-      where: {
-        firmId,
-        userId,
-        action: { in: ["invoice.test.pending", "invoice.test.accepted"] },
-        createdAt: { gte: new Date(Date.now() - 60000) },
-      },
-    });
-    if (recent) return null;
-    return tx.auditLog.create({
-      data: {
-        firmId,
-        userId,
-        actorName: name || email,
-        entity: "Firm",
-        entityId: firmId,
-        category: "config",
-        action: "invoice.test.pending",
-      },
-    });
-  });
-  if (!reservation)
-    return errorResponse(
-      "A test was just requested. Wait a minute before resending.",
-      429,
-    );
-  const { delivered } = await sendEmail({
-    to: email,
-    subject,
-    html,
-    text,
-    replyTo: firm.email || undefined,
-    attachments: [...inlineLogo, file],
-  });
-  await prisma.auditLog
-    .update({
-      where: { id: reservation.id },
-      data: {
-        action: delivered ? "invoice.test.accepted" : "invoice.test.failed",
-      },
-    })
-    .catch(() =>
-      console.error("Test invoice audit update failed", reservation.id),
-    );
-  if (!delivered)
-    return errorResponse(
-      "Email acceptance could not be confirmed. Check your inbox before retrying.",
-      502,
-    );
-  return successResponse({ accepted: true });
+  if (input.data.action === "preview") return previewResponse(message);
+  return sendTestCopy(
+    message,
+    { firmId, userId, name, email },
+    { entity: "Firm", entityId: firmId },
+    firm.email,
+  );
 }

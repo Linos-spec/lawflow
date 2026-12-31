@@ -1,3 +1,4 @@
+import { loadInvoiceForDelivery } from "@/lib/invoice-delivery";
 import { z } from "zod";
 import {
   getOrgFirmIds,
@@ -40,25 +41,7 @@ export async function POST(
   // Serialize dispatch reservations, without holding a DB transaction during SMTP.
   const result = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "BillingRecord" WHERE id = ${id} AND "firmId" = ${firmId} FOR UPDATE`;
-    const inv = await tx.billingRecord.findFirst({
-      where: { id, firmId, client: { firmId }, case: { firmId } },
-      include: {
-        lineItems: true,
-        firm: {
-          select: {
-            name: true,
-            email: true,
-            address: true,
-            phone: true,
-            website: true,
-            invoiceLogo: true,
-            paymentInstructions: true,
-          },
-        },
-        client: { select: { email: true, name: true } },
-        case: { select: { clientId: true } },
-      },
-    });
+    const inv = await loadInvoiceForDelivery(tx, firmId, id);
     if (!inv) return { error: "Invoice not found", status: 404 };
     if (inv.paymentStatus === "VOID")
       return { error: "A void invoice cannot be sent.", status: 409 };

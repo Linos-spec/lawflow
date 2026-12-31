@@ -14,7 +14,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const record = await prisma.billingRecord.findFirst({
     where: { id, firmId: ctx.firmId },
     include: {
-      lineItems: true,
+      lineItems: { orderBy: { id: "asc" } },
       client: { select: { id: true, name: true, email: true, address: true, company: true } },
       case: { select: { id: true, title: true, caseNumber: true } },
     },

@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import { hash } from "bcryptjs";
@@ -13,7 +13,7 @@ test("Each firm can configure its own invoice branding on mobile and desktop", a
   const db = new PrismaClient();
   const orgs: string[] = [];
   const firms: string[] = [];
-  const pages = [];
+  const pages: Page[] = [];
   try {
     for (const [i, width] of [390, 1440].entries()) {
       const page = await browser.newPage({ viewport: { width, height: 900 } });
@@ -106,6 +106,81 @@ test("Each firm can configure its own invoice branding on mobile and desktop", a
       ).toBe(true);
     }
     expect(logos[0]).not.toBe(logos[1]);
+    await test.step("Billing users cannot preview or email another firm’s invoice", async () => {
+      const firmId = firms[0];
+      const client = await db.client.create({
+        data: { firmId, name: "Private sample client" },
+      });
+      const matter = await db.case.create({
+        data: {
+          firmId,
+          title: "Test matter",
+          clientId: client.id,
+          caseNumber: "TEST-01",
+        },
+      });
+      const record = await db.billingRecord.create({
+        data: {
+          firmId,
+          clientId: client.id,
+          caseId: matter.id,
+          invoiceNumber: "INV-100",
+          totalAmount: 400,
+          paidAmount: 400,
+          paymentStatus: "PAID",
+        },
+      });
+      const endpoint = "/api/v1/billing/" + record.id + "/test-invoice";
+      const preview = {
+        action: "preview",
+        updatedAt: record.updatedAt.toISOString(),
+      };
+      const other = pages[1].request;
+      const otherUser = await db.user.findFirstOrThrow({
+        where: { firmId: firms[1] },
+      });
+      for (const data of [
+        preview,
+        { ...preview, action: "send", confirmAccount: otherUser.email },
+      ]) {
+        expect((await other.post(endpoint, { data })).status()).toBe(404);
+      }
+      const own = pages[0].request;
+      const admin = await db.user.findFirstOrThrow({ where: { firmId } });
+      await db.user.update({
+        where: { id: admin.id },
+        data: { role: "PARTNER" },
+      });
+      try {
+        const result = await own.post(endpoint, { data: preview });
+        expect(result.status()).toBe(200);
+        const { html, version } = (await result.json()).data;
+        expect(html).toContain("Private sample client");
+        expect(html).not.toContain("Payment instructions");
+        await db.client.update({
+          where: { id: client.id },
+          data: { name: "Updated sample client" },
+        });
+        const send = {
+          ...preview,
+          action: "send",
+          confirmAccount: admin.email,
+        };
+        expect(
+          (await own.post(endpoint, { data: { ...send, version } })).status(),
+        ).toBe(409);
+        await db.client.update({
+          where: { id: client.id },
+          data: { email: admin.email },
+        });
+        expect((await own.post(endpoint, { data: send })).status()).toBe(409);
+      } finally {
+        await db.user.update({
+          where: { id: admin.id },
+          data: { role: "ADMIN" },
+        });
+      }
+    });
     await pages[0].getByRole("button", { name: "Remove logo" }).click();
     await pages[0].getByRole("button", { name: "Save Changes" }).click();
     await expect(pages[0].getByText("Firm details saved")).toBeVisible();

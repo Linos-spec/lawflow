@@ -829,7 +829,7 @@
   color: #102640;
   overflow-wrap: anywhere;
 }
-.sample-invoice-tools > p { margin: .45rem 0 .8rem; font-size: .875rem; }
+.sample-invoice-tools > div:first-child p, .sample-invoice-tools > p { margin: .45rem 0 .8rem; font-size: .875rem; }
 .sample-invoice-dialog {
   margin: auto;
   padding: 0;
@@ -870,4 +870,19 @@
   .sample-invoice-dialog header, .sample-invoice-dialog footer, .sample-invoice-dialog .sample-email { padding:8px; }
   .sample-invoice-dialog header button, .sample-invoice-dialog header a { font-size:13px; padding:6px; gap:4px; }
   .sample-invoice-tools .lf-btn { width:100%; justify-content:center; }
+}
+
+.invoice-review {
+  display: flex;
+  align-items: center;
+  gap: .75rem 1rem;
+  flex-wrap: wrap;
+  max-width: 800px;
+  margin: 0 auto 1rem;
+}
+.invoice-review > div:first-child { flex: 1 1 230px; min-width: 0; }
+.invoice-review > div:first-child p { margin: .25rem 0 0; }
+.invoice-review > p { flex-basis: 100%; margin: 0; }
+@media (max-width: 480px) {
+  .invoice-review > div { width: 100%; }
 }
