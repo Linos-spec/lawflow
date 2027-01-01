@@ -28,6 +28,7 @@ export async function createLeadFromIntake(input: {
   referralSource?: string | null;
   consultationPreference?: string | null;
   importantDates?: string | null;
+  contactSafety?: import("zod").infer<typeof import("./contact-safety").safetySchema>;
   consentToContact?: boolean;
 }) {
   const adverseParties = (input.adverseParties || [])
@@ -48,6 +49,7 @@ export async function createLeadFromIntake(input: {
       answers: (input.answers as object) ?? undefined,
       clientType: input.clientType || "INDIVIDUAL",
       preferredName: input.preferredName || null,
+      contactSafety:input.contactSafety,
       preferredContactMethod: input.preferredContactMethod || null,
       addressOrJurisdiction: input.addressOrJurisdiction || null,
       referralSource: input.referralSource || null,

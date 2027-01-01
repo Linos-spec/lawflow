@@ -71,6 +71,7 @@ export default function RequestAccessPage() {
               <p style={{ textAlign: "center", fontSize: "0.875rem", color: "var(--text-secondary)", marginBottom: focus ? "1rem" : "1.5rem" }}>
                 Tell us about your firm and we&apos;ll get you set up. New firms get a 14-day free trial — no credit card required.
               </p>
+              <Link href="/register/demo" className="lf-btn lf-btn-outline mb-4 w-full">Try the family law demo</Link>
               {focus && (
                 <div style={{ marginBottom: "1.25rem", padding: "0.6rem 0.85rem", borderRadius: 8, background: "var(--gold-bg, #fef3e2)", border: "1px solid var(--gold)", fontSize: "0.82rem", color: "var(--navy)" }}>
                   Tailoring your setup for <b>{focus}</b>. We&apos;ll have the right intake, templates, and workflows ready.

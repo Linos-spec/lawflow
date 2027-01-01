@@ -74,7 +74,12 @@ export function immigrationWorkflowSteps(): WorkflowStep[] {
 }
 
 /** Return the built-in workflow for a matter type, if one exists. */
-export function builtInWorkflowFor(caseType: string): WorkflowStep[] | null {
+export function builtInWorkflowFor(caseType: string, subtype?:string|null): WorkflowStep[] | null {
+  if (caseType==="FAMILY"){
+    const titles=["Verify all parties and conflict review","Confirm safe contact channels and hours","Check hearing notices and confirm dates","Request financial disclosures"]
+    if(/custody|divorce|parenting/i.test(subtype||"")) titles.push("Prepare parenting plan and proposed schedule")
+    return titles.map((title,i)=>({title,key:"family_"+i,type:"TASK",offsetDays:i<3?0:i-2,priority:i<3?"HIGH":"MEDIUM"}))
+  }
   if (caseType === "IMMIGRATION") return immigrationWorkflowSteps();
   return null;
 }

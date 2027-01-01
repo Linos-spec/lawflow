@@ -1,3 +1,4 @@
+import {contactSelect} from "./contact-safety";
 import type { Prisma } from "@prisma/client";
 
 // Keep the preview and both mail destinations on the same firm-scoped data.
@@ -27,7 +28,7 @@ export function loadInvoiceForDelivery(
           invoiceEmailMessage: true,
         },
       },
-      client: { select: { updatedAt: true, email: true, name: true } },
+      client: { select: { ...contactSelect,updatedAt: true, email: true, name: true } },
       case: { select: { clientId: true } },
     },
   });

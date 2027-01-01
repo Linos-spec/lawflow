@@ -1,4 +1,7 @@
 "use client";
+import {emailBlocked} from "@/lib/contact-safety";
+import {ContactNotice} from "@/components/contact-safety";
+import type {ContactInfo} from "@/lib/contact-safety";
 
 import { useEffect, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -18,7 +21,7 @@ import {
 import { DOC_TYPE_LABELS } from "@/lib/doc-display";
 
 interface Overview {
-  client: {
+  client: ContactInfo & {
     id: string; name: string; email: string | null; phone: string | null;
     address: string | null; clientType: string; company: string | null;
     notes: string | null; createdAt: string;
@@ -89,6 +92,7 @@ export default function ClientOverviewPage() {
       </Link>
 
       {/* Header */}
+      <ContactNotice client={client}/>
       <div className="lf-card record-heading" style={{ padding: "1.5rem", marginBottom: "1.5rem", display: "flex", gap: "1.25rem", alignItems: "flex-start" }}>
         <div style={{ width: 56, height: 56, borderRadius: 14, background: "var(--brand)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: "1.25rem", flexShrink: 0 }}>
           {getInitials(client.name)}
@@ -100,7 +104,7 @@ export default function ClientOverviewPage() {
           </div>
           <div style={{ display: "flex", gap: "1.25rem", flexWrap: "wrap", marginTop: "0.625rem", fontSize: "0.85rem", color: "var(--text-secondary)" }}>
             {client.company && <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><Building2 style={{ width: 14, height: 14 }} />{client.company}</span>}
-            {client.email && <a href={`mailto:${client.email}`} style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "var(--text-secondary)", textDecoration: "none" }}><Mail style={{ width: 14, height: 14 }} />{client.email}</a>}
+            {client.email && !emailBlocked(client) && <a href={`mailto:${client.email}`} style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "var(--text-secondary)", textDecoration: "none" }}><Mail style={{ width: 14, height: 14 }} />{client.email}</a>}
             {client.phone && <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><Phone style={{ width: 14, height: 14 }} />{client.phone}</span>}
             {client.address && <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><MapPin style={{ width: 14, height: 14 }} />{client.address}</span>}
           </div>

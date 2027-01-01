@@ -10,6 +10,7 @@ import { errorResponse, successResponse } from "@/lib/api/response";
 import { entitledOr402 } from "@/lib/entitlement";
 import { can } from "@/lib/rbac";
 import { invoicePdf } from "@/lib/invoice-pdf";
+import {emailBlocked} from "@/lib/contact-safety";
 import { invoiceCopy, resolveInvoiceCopy } from "@/lib/invoice-copy";
 import { invoiceMessage } from "@/lib/invoice-email";
 import { mailerConfigured, sendEmail } from "@/lib/mailer";
@@ -50,6 +51,7 @@ export async function POST(
     if (!inv) return { error: "Invoice not found", status: 404 };
     if (inv.paymentStatus === "VOID")
       return { error: "A void invoice cannot be sent.", status: 409 };
+    if(emailBlocked(inv.client))return {error:"Client email is restricted. Check safe contact preferences.",status:409};
     const to = address.safeParse(inv.client.email);
     if (!to.success)
       return {

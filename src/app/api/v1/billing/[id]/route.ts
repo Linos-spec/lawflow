@@ -1,3 +1,4 @@
+import {contactSelect} from "@/lib/contact-safety";
 import { resolveInvoiceCopy } from "@/lib/invoice-copy";
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -17,7 +18,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     include: {
       firm: { select: { name: true, invoiceEmailSubject: true, invoiceEmailMessage: true } },
       lineItems: { orderBy: { id: "asc" } },
-      client: { select: { id: true, name: true, email: true, address: true, company: true } },
+      client: { select: { ...contactSelect,id: true, name: true, email: true, address: true, company: true } },
       case: { select: { id: true, title: true, caseNumber: true } },
     },
   });

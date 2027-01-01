@@ -1,3 +1,6 @@
+import {currentScreen} from "./conflict-review"
+import {safetySchema} from "./contact-safety"
+import {initialPlan,subtypeOf} from "./family-plan"
 import { allocateCaseNumber } from "./case-number";
 import { generateObject } from "ai";
 import { aiModel } from "@/lib/ai";
@@ -62,18 +65,18 @@ export type OrchestrationResult = {
  */
 export async function orchestrateConversion(
   leadId: string,
-  firmId: string,
+  firmId: string, actorId:string, openFamilyMatter = false,
 ): Promise<OrchestrationResult> {
   const lead = await prisma.lead.findFirst({ where: { id: leadId, firmId } });
   if (!lead) throw { code: 404, message: "Lead not found" };
   if (lead.convertedClientId)
     throw { code: 409, message: "This lead has already been converted" };
   // Ethics guard: an unresolved conflict never becomes a client.
-  if (lead.conflictStatus === "CONFLICT") {
+  if ((await currentScreen(prisma,lead)).blocked) {
     throw {
       code: 409,
       message:
-        "This lead has an unresolved conflict of interest. An attorney must review and waive it before converting.",
+        "This lead has an unresolved conflict of interest. Reload the lead and record a review before converting.",
     };
   }
 
@@ -87,8 +90,14 @@ export async function orchestrateConversion(
     },
   });
 
+  const family=lead.caseType==="FAMILY"
+  if (family && !firm.aiAutoCreateMatter && !openFamilyMatter)
+    throw {code:409,message:"Confirm opening the family matter to carry over the intake and review any reported dates."}
+  const subtype=family?subtypeOf(lead.answers):null
+  const safety=safetySchema.safeParse(lead.contactSafety)
+  const portal=lead.preferredContactMethod==="PORTAL"
   const plan =
-    firm.aiAutoCreateMatter && firm.aiAutoGenerateTasks
+    !family && firm.aiAutoCreateMatter && firm.aiAutoGenerateTasks
       ? await generateMatterPlan({
           caseType: lead.caseType,
           description: lead.description,
@@ -96,13 +105,14 @@ export async function orchestrateConversion(
       : [];
   const { client, matter, deadlinesCreated, tasksCreated } =
     await prisma.$transaction(async (tx) => {
+      if ((await currentScreen(tx,lead)).blocked) throw {code:409,message:"Conflict matches changed. Review again."}
       const claimed = await tx.lead.updateMany({
         where: {
           id: leadId,
           firmId,
           convertedClientId: null,
           updatedAt: lead.updatedAt,
-          conflictStatus: { not: "CONFLICT" },
+          conflictStatus: lead.conflictStatus,
         },
         data: { stage: "CONVERTED", intakeStatus: "CONVERTED" },
       });
@@ -118,7 +128,11 @@ export async function orchestrateConversion(
           name: lead.name,
           email: lead.email,
           phone: lead.phone,
-          clientType: "INDIVIDUAL",
+          clientType: lead.clientType || "INDIVIDUAL",
+          preferredName:lead.preferredName,
+          preferredContactMethod:lead.preferredContactMethod,
+          ...(safety.success?safety.data:family?{permitEmail:false,permitVoicemail:false,permitText:false}:{}),
+          ...(portal?{permitEmail:false,permitText:false,permitVoicemail:false}:{}),
           notes: lead.description
             ? `Converted from lead. Original inquiry: ${lead.description}`
             : "Converted from lead.",
@@ -129,7 +143,7 @@ export async function orchestrateConversion(
       let deadlinesCreated = 0;
       let tasksCreated = 0;
 
-      if (firm.aiAutoCreateMatter) {
+      if (firm.aiAutoCreateMatter || (family && openFamilyMatter)) {
         const caseNumber = await allocateCaseNumber(tx, firmId, "converted");
         const created = await tx.case.create({
           data: {
@@ -141,11 +155,14 @@ export async function orchestrateConversion(
               .toLowerCase()
               .replace(/\b\w/g, (c) => c.toUpperCase())}`,
             caseType: lead.caseType as CaseType,
+            opposingParties:lead.adverseParties,
+            matterSubtype:subtype,
+            ...(family?{familyPlan:initialPlan(subtype),hearingReview:lead.importantDates?.trim()||null,hearingOwnerId:lead.importantDates?.trim()?actorId:null}:{}),
             description: lead.description || lead.aiSummary || null,
             priority: (lead.aiPriority as Priority) || "MEDIUM",
             status: "OPEN",
             notes:
-              "Opened by AI Employee from converted lead. Details AI-filled — verify.",
+              "Opened from intake. Verify the details with the client.",
           },
         });
         matter = {
@@ -154,7 +171,7 @@ export async function orchestrateConversion(
           title: created.title,
         };
 
-        if (firm.aiAutoGenerateTasks) {
+        if (family || firm.aiAutoGenerateTasks) {
           if (plan.length) {
             const now = Date.now();
             await tx.deadline.createMany({
@@ -174,10 +191,10 @@ export async function orchestrateConversion(
 
           // Instantiate the practice-area workflow → real Tasks with relative deadlines,
           // approval gates, and (once assigned) ownership. The operational engine.
-          const steps = builtInWorkflowFor(lead.caseType);
+          const steps = builtInWorkflowFor(lead.caseType,subtype);
           if (steps) {
             tasksCreated = await instantiateWorkflow(
-              { firmId, caseId: created.id, steps, openDate: new Date() },
+              { firmId, caseId: created.id, steps, defaultAssigneeId:family?actorId:null, openDate: new Date() },
               tx,
             );
           }

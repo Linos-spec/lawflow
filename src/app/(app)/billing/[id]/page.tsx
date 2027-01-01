@@ -1,4 +1,7 @@
 "use client";
+import {emailBlocked} from "@/lib/contact-safety";
+import {ContactNotice} from "@/components/contact-safety";
+import type {ContactInfo} from "@/lib/contact-safety";
 
 import { useEffect, useState, useCallback } from "react";
 import { useParams } from "next/navigation";
@@ -18,7 +21,7 @@ interface Invoice {
   emailDefaults?: InvoiceCopy;
   id: string; updatedAt: string; invoiceNumber: string; totalAmount: number; paidAmount: number; paymentStatus: string;
   issueDate: string | null; dueDate: string | null; notes: string | null;
-  client: { id: string; name: string; email: string | null; address: string | null; company: string | null } | null;
+  client: ContactInfo & { id: string; name: string; email: string | null; address: string | null; company: string | null } | null;
   case: { title: string; caseNumber: string } | null;
   lineItems: LineItem[];
 }
@@ -79,11 +82,12 @@ export default function InvoiceDetailPage() {
       {/* Print isolation: only #invoice prints */}
       <style>{`@media print { body * { visibility: hidden !important; } #invoice, #invoice * { visibility: visible !important; } #invoice { position: absolute; inset: 0; margin: 0; box-shadow: none !important; border: none !important; } .no-print { display: none !important; } }`}</style>
 
+      {inv.client && <ContactNotice client={inv.client}/>}
       {/* Toolbar (not printed) */}
       <div className="no-print" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem", flexWrap: "wrap", gap: "0.5rem" }}>
         <Link href="/billing" style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--text-muted)", textDecoration: "none", fontSize: "0.9rem" }}><ArrowLeft style={{ width: 18, height: 18 }} /> Back to Billing</Link>
         <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-          <InvoiceEmail {...fields} key={inv.id} invoice={inv} balance={balance} disabled={busy}/>
+          <InvoiceEmail {...fields} key={inv.id} invoice={inv} balance={balance} disabled={busy || !!(inv.client && emailBlocked(inv.client))}/>
           {can(session?.user.role, "billing.manage") && inv.paymentStatus !== "PAID" && inv.paymentStatus !== "VOID" && <button onClick={() => setStatus("PAID")} disabled={busy} className="lf-btn lf-btn-outline" style={{ padding: "0.5rem 0.9rem" }}><Check style={{ width: 15, height: 15 }} /> Mark paid</button>}
           <button onClick={() => window.print()} className="lf-btn lf-btn-gold" style={{ padding: "0.5rem 0.9rem" }}><Printer style={{ width: 15, height: 15 }} /> Print / Save PDF</button>
         </div>

@@ -1,8 +1,10 @@
+import { safetySchema } from "../contact-safety";
 import { z } from "zod";
 import { PRACTICE_AREA_KEYS } from "@/lib/practice-areas/catalog";
 
 export const publicLeadSchema = z.object({
   publicId: z.string().min(1, "Missing intake link id"),
+  contactSafety:safetySchema.optional(),
   name: z.string().min(1, "Your name is required"),
   email: z.string().email("Invalid email").optional().or(z.literal("")),
   phone: z.string().optional().or(z.literal("")),

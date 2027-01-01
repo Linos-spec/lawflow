@@ -1,4 +1,6 @@
 "use client";
+import {ContactFields} from "@/components/contact-safety";
+import {cautious} from "@/lib/contact-safety";
 
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
@@ -39,6 +41,8 @@ export default function ConsultIntakePage() {
   const [language, setLanguage] = useState("en");
   const [referralSource, setReferralSource] = useState("");
   const [consultationPreference, setConsultationPreference] = useState("");
+  const [contact,setContact]=useState(cautious);
+  const [importantDates,setDates]=useState("");
   const [consent, setConsent] = useState(false);
 
   const [step, setStep] = useState(0);
@@ -93,6 +97,7 @@ export default function ConsultIntakePage() {
   const submit = async () => {
     setSubmitting(true);
     setError("");
+    const {preferredContactMethod,...contactSafety}=contact;
     const answers: Record<string, unknown> = {};
     if (branch && branchAnswer) answers[branch.key] = branchAnswer;
     try {
@@ -108,6 +113,7 @@ export default function ConsultIntakePage() {
           description,
           adverseParties,
           answers,
+          ...(caseType==="FAMILY"?{importantDates,preferredContactMethod,contactSafety}:{}),
           intakeLanguage: language,
           referralSource,
           consultationPreference,
@@ -279,6 +285,7 @@ export default function ConsultIntakePage() {
 
         {current === "branch" && branch && (
           <div>
+            {caseType==="FAMILY"&&<div className="space-y-4 mb-4"><label className="block text-sm">Upcoming hearing or important dates (optional)<input className="lf-input" maxLength={500} placeholder="Date, time, time zone and court if known" value={importantDates} onChange={e=>setDates(e.target.value)}/></label><ContactFields value={contact} onChange={setContact}/></div>}
             <p style={labelStyle}>{branch.question}</p>
             {branch.kind === "choice" && (
               <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
@@ -340,7 +347,7 @@ export default function ConsultIntakePage() {
                 placeholder="e.g. Acme Corp, John Smith"
                 style={{ flex: 1 }}
               />
-              <button type="button" onClick={addParty} className="lf-btn lf-btn-gold" style={{ padding: "0 1rem" }}>
+              <button type="button" onClick={addParty} aria-label="Add opposing party" className="lf-btn lf-btn-gold" style={{ padding: "0 1rem" }}>
                 <Plus style={{ width: 18, height: 18 }} />
               </button>
             </div>
@@ -363,6 +370,11 @@ export default function ConsultIntakePage() {
             <div style={{ display: "flex", flexDirection: "column", gap: "0.625rem", fontSize: "0.875rem" }}>
               <Row label="Name" value={name} />
               <Row label="Contact" value={[email, phone].filter(Boolean).join(" · ")} />
+              {caseType==="FAMILY"&&<>
+                <Row label="Family matter" value={branchAnswer||"Other"}/>
+                <Row label="Reported dates" value={importantDates||"None supplied"}/>
+                <Row label="Contact" value={contact.preferredContactMethod==="PORTAL"?"Portal only":contact.preferredContactMethod.replaceAll("_"," ")}/>
+              </>}
               <Row label="Matter" value={CASE_TYPES.find((c) => c.value === caseType)?.label || caseType} />
               {branch && branchAnswer && <Row label={branch.question} value={branchAnswer} />}
               <Row label="Details" value={description} />
@@ -394,7 +406,7 @@ export default function ConsultIntakePage() {
               </div>
               <label style={{ display: "flex", gap: "0.6rem", alignItems: "flex-start", fontSize: "0.85rem", color: "var(--text-secondary)", lineHeight: 1.5 }}>
                 <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} style={{ marginTop: 3 }} />
-                <span>I consent to being contacted by the firm about my inquiry.</span>
+                <span>I consent to contact about my inquiry subject to my selected restrictions.</span>
               </label>
               <p style={{ marginTop: "0.85rem", fontSize: "0.78rem", color: "var(--text-muted)", lineHeight: 1.5 }}>
                 Submitting this form does not create an attorney-client relationship, and nothing here is legal advice. The firm will decide whether it can represent you after reviewing your inquiry. Please do not send confidential or time-sensitive details until the firm confirms it can help.
@@ -423,7 +435,7 @@ export default function ConsultIntakePage() {
           ) : (
             <button
               type="button"
-              onClick={() => canAdvance() && setStep((s) => s + 1)}
+              onClick={() => {if(!canAdvance())return; if(current==="parties")addParty(); setStep((s) => s + 1)}}
               disabled={!canAdvance()}
               className="lf-btn lf-btn-gold"
               style={{ padding: "0.75rem 1.5rem", opacity: canAdvance() ? 1 : 0.5 }}

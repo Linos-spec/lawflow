@@ -1,4 +1,6 @@
 "use client";
+import {ContactFields} from "@/components/contact-safety";
+import {cautious} from "@/lib/contact-safety";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -9,6 +11,7 @@ import { toast } from "sonner";
 export default function NewClientPage() {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
+  const [contact,setContact]=useState(cautious);
   const [form, setForm] = useState({
     name: "",
     email: "",
@@ -33,6 +36,7 @@ export default function NewClientPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          ...contact, preferredContactMethod:contact.preferredContactMethod||undefined,
           name: form.name,
           email: form.email || undefined,
           phone: form.phone || undefined,
@@ -133,6 +137,7 @@ export default function NewClientPage() {
         </div>
 
         <div>
+          <ContactFields value={contact} onChange={setContact}/>
           <label className="lf-label">Notes</label>
           <textarea
             className="lf-input"

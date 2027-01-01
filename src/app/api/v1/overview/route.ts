@@ -9,6 +9,7 @@ export async function GET(request: Request) {
   const firmId = ctx.firmId;
   const day = dayBoundary(new URL(request.url).searchParams.get("day"));
   const [
+    hearingReviews,
     statuses,
     recent,
     late,
@@ -19,6 +20,7 @@ export async function GET(request: Request) {
     overdueInvoices,
     signatures,
   ] = await prisma.$transaction([
+    prisma.case.findMany({where:{firmId,hearingReview:{not:null},caseType:"FAMILY"},select:{id:true,title:true,hearingOwnerId:true},orderBy:{createdAt:"asc"}}),
     prisma.case.groupBy({
       by: ["status"],
       where: { firmId },
@@ -93,6 +95,7 @@ export async function GET(request: Request) {
     prisma.document.count({ where: { firmId, signatureStatus: "PENDING" } }),
   ]);
   return successResponse({
+    hearingReviews:hearingReviews.map(r=>({...r,mine:r.hearingOwnerId===ctx.userId})),
     statuses,
     recent,
     deadlines: [...late.map((d) => ({ ...d, status: "OVERDUE" })), ...upcoming],

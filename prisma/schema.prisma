@@ -576,6 +576,10 @@ model RelatedContact {
 }
 
 model Case {
+  familyPlan Json?
+  hearingReview String?
+  hearingOwnerId String?
+  hearingDeadlineId String?
   id          String     @id @default(cuid())
   caseNumber  String
   title       String
@@ -786,6 +790,7 @@ model IntakeForm {
 // ─── INTAKE PIPELINE (Phase 1: the intake brain) ────
 
 model Lead {
+  contactSafety Json?
   id            String     @id @default(cuid())
   // Contact
   name          String
@@ -872,6 +877,7 @@ model IntakeEvent {
 }
 
 model ConflictCheck {
+  reviewVersion String?
   id         String         @id @default(cuid())
   status     ConflictStatus @default(PENDING)
   // Snapshot of what was searched

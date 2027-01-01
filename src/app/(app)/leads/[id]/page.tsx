@@ -3,9 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { Loader2, ArrowLeft, Mail, Phone, UserCheck, AlertTriangle, Sparkles, DollarSign, FileText } from "lucide-react";
+import { Loader2, ArrowLeft, Mail, Phone, UserCheck, Sparkles, DollarSign, FileText } from "lucide-react";
 import { toast } from "sonner";
 import { CASE_TYPE_LABELS, PRIORITY_LABELS, BILLING_TYPE_LABELS } from "@/lib/constants";
+import { ContactNotice } from "@/components/contact-safety";
+import { subtypeOf } from "@/lib/family-plan";
+import type { ContactInfo } from "@/lib/contact-safety";
 import { conflictBadge, STAGES, STAGE_LABELS } from "@/lib/lead-badges";
 
 interface ConflictMatch {
@@ -22,6 +25,9 @@ interface LeadDetail {
   retainerStructure: string | null; retainerAmountLow: number | null; retainerAmountHigh: number | null; retainerRationale: string | null;
   conflictStatus: string; convertedClientId: string | null; createdAt: string;
   conflictChecks: ConflictCheck[];
+  screening: (ConflictCheck & {blocked:boolean;approved:boolean;version:string;last?:{reviewedBy:string;reviewNote:string;createdAt:string;status:string}})|null;
+  confirmMatter:boolean; review?:{actorLabel:string;createdAt:string;note:string};
+  canReview:boolean; importantDates:string|null; answers:unknown; contactSafety:ContactInfo|null;preferredContactMethod:string|null;convertedCaseId:string|null;
 }
 
 export default function LeadDetailPage() {
@@ -29,6 +35,9 @@ export default function LeadDetailPage() {
   const router = useRouter();
   const [lead, setLead] = useState<LeadDetail | null>(null);
   const [loading, setLoading] = useState(true);
+  const [confirmedLead,setConfirmedLead]=useState("");
+  const [reason,setReason]=useState("");
+  const [decision,setDecision]=useState("");
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -57,11 +66,11 @@ export default function LeadDetailPage() {
   const convert = async () => {
     setBusy(true);
     try {
-      const res = await fetch(`/api/v1/leads/${id}/convert`, { method: "POST" });
+      const res = await fetch(`/api/v1/leads/${id}/convert`, { method: "POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({openFamilyMatter:confirmedLead===id}) });
       const json = await res.json();
-      if (!res.ok) { toast.error(json.error || "Conversion failed"); return; }
+      if (!res.ok) { toast.error(json.error || "Conversion failed"); await load();return; }
       toast.success("Converted to client");
-      router.push(`/clients`);
+      router.push(json.data?.matter?.id ? "/cases/"+json.data.matter.id : "/clients/"+json.data.client.id);
     } finally { setBusy(false); }
   };
 
@@ -81,8 +90,17 @@ export default function LeadDetailPage() {
   if (loading) return <div style={{ padding: "3rem", textAlign: "center" }}><Loader2 style={{ width: 24, height: 24, animation: "spin 1s linear infinite", color: "var(--gold)" }} /></div>;
   if (!lead) return <div style={{ padding: "2rem" }}>Lead not found. <Link href="/leads" style={{ color: "var(--gold)" }}>Back to leads</Link></div>;
 
-  const cb = conflictBadge(lead.conflictStatus);
-  const latestCheck = lead.conflictChecks?.[0];
+  const screen=lead.screening;
+  const cb = conflictBadge(screen?.blocked&&screen.status!=="CLEAR"?screen.status:lead.conflictStatus);
+  const latestCheck = screen??lead.conflictChecks?.[0];
+  async function review(){
+    setBusy(true)
+    try{
+      const r=await fetch("/api/v1/leads/"+id+"/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({decision,note:reason,version:screen?.version})})
+      if(!r.ok){toast.error((await r.json()).error);await load();return}
+      setReason("");setDecision("");await load();toast.success("Conflict decision recorded")
+    }finally{setBusy(false)}
+  }
 
   return (
     <div style={{ maxWidth: 900, margin: "0 auto" }}>
@@ -109,28 +127,42 @@ export default function LeadDetailPage() {
       <div className="lf-card" style={{ padding: "1.25rem", marginBottom: "1.5rem", display: "flex", gap: "1rem", flexWrap: "wrap", alignItems: "center" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
           <label style={{ fontSize: "0.8125rem", color: "var(--text-muted)" }}>Stage</label>
-          <select className="lf-input" value={lead.stage} disabled={busy} onChange={(e) => patch({ stage: e.target.value }, "Stage updated")} style={{ width: "auto", padding: "0.5rem 0.75rem" }}>
-            {STAGES.map((s) => <option key={s} value={s}>{STAGE_LABELS[s]}</option>)}
+          <select className="lf-input" value={lead.stage} disabled={busy || !!lead.convertedClientId} onChange={(e) => patch({ stage: e.target.value }, "Stage updated")} style={{ width: "auto", padding: "0.5rem 0.75rem" }}>
+            {STAGES.filter(s=>s!=="CONVERTED"||lead.convertedClientId).map((s) => <option key={s} value={s}>{STAGE_LABELS[s]}</option>)}
           </select>
         </div>
         <div style={{ flex: 1 }} />
-        {lead.conflictStatus === "CONFLICT" && (
-          <button onClick={() => patch({ conflictStatus: "WAIVED" }, "Conflict waived (attorney review)")} disabled={busy} className="lf-btn" style={{ padding: "0.625rem 1rem", background: "var(--warning-bg, #fbf1e0)", color: "var(--warning, #b7791f)" }}>
-            <AlertTriangle style={{ width: 16, height: 16 }} /> Waive conflict
-          </button>
-        )}
         {lead.convertedClientId ? (
-          <Link href="/clients" className="lf-btn" style={{ padding: "0.625rem 1rem", background: "var(--bg-base)", color: "var(--navy)" }}>
+          <Link href={"/clients/"+lead.convertedClientId} className="lf-btn" style={{ padding: "0.625rem 1rem", background: "var(--bg-base)", color: "var(--navy)" }}>
             <UserCheck style={{ width: 16, height: 16 }} /> View client
           </Link>
         ) : (
-          <button onClick={convert} disabled={busy || lead.conflictStatus === "CONFLICT"} className="lf-btn lf-btn-gold" style={{ padding: "0.625rem 1.25rem", opacity: lead.conflictStatus === "CONFLICT" ? 0.5 : 1 }}
-            title={lead.conflictStatus === "CONFLICT" ? "Resolve the conflict before converting" : ""}>
+          <button onClick={convert} disabled={busy || screen?.blocked || (lead.confirmMatter && confirmedLead!==id)} className="lf-btn lf-btn-gold" style={{ padding: "0.625rem 1.25rem", opacity: screen?.blocked ? 0.5 : 1 }}
+            title={screen?.blocked ? "Resolve the conflict before converting" : ""}>
             <UserCheck style={{ width: 16, height: 16 }} /> Convert to client
           </button>
         )}
       </div>
 
+      <section className="lf-card p-4 mb-4 space-y-2 text-sm">
+        <h2 className="font-semibold">{lead.convertedClientId?"Intake summary":"Review before conversion"}</h2>
+        <p>{subtypeOf(lead.answers)||CASE_TYPE_LABELS[lead.caseType]} · Opposing parties · {lead.adverseParties.join(", ")||"None listed"}</p>
+        <p>Reported dates · {lead.importantDates||"None supplied"}</p>
+        <ContactNotice client={{...lead.contactSafety,preferredContactMethod:lead.preferredContactMethod}}/>
+        {lead.convertedCaseId&&<Link className="lf-btn lf-btn-outline" href={"/cases/"+lead.convertedCaseId}>View case</Link>}
+        {!lead.convertedClientId && lead.caseType==="FAMILY" && (lead.confirmMatter
+          ? <label className="block"><input type="checkbox" checked={confirmedLead===id} onChange={e=>setConfirmedLead(e.target.checked?id:"")}/> Open a family matter with starter tasks and queue reported dates for review when converting this lead.</label>
+          : <p>Conversion opens a family matter with starter tasks. Reported dates require confirmation before scheduling.</p>)}
+        {lead.review&&<p>Last review · {lead.review.actorLabel} · {new Date(lead.review.createdAt).toLocaleString()} · {lead.review.note}</p>}
+        {screen?.blocked&&<>
+          <strong>Conversion on hold. An administrator or partner must review this lead.</strong>
+          {screen.matches.map((m,i)=><p key={i}>{m.type} · {m.name} · {m.role} · {m.reason}</p>)}
+          {lead.canReview&&<>
+          <label className="block">Review decision<select className="lf-input" value={decision} onChange={e=>setDecision(e.target.value)}><option value="">Select a decision</option>{screen.status!=="CONFLICT"&&<option value="CLEAR">Clear after review</option>}<option value="CONFLICT">Keep on hold</option><option value="WAIVED">Document approved waiver</option></select></label>
+          <label className="block">Reason for decision<textarea className="lf-input" maxLength={1500} value={reason} onChange={e=>setReason(e.target.value)}/></label>
+          <button className="lf-btn lf-btn-primary" onClick={review} disabled={busy||!decision||reason.trim().length<8}>Record decision</button></>}
+        </>}
+      </section>
       <div className="module-split">
         {/* AI Qualification */}
         <div className="lf-card" style={{ padding: "1.5rem" }}>
@@ -217,12 +249,12 @@ export default function LeadDetailPage() {
           </p>
           {!latestCheck || latestCheck.matchCount === 0 ? (
             <p style={{ color: "var(--success, #2e7d5b)", fontSize: "0.875rem" }}>
-              No conflicts found. Searched: {latestCheck?.searchedNames.join(", ") || lead.name}.
+              No name matches found. Searched: {latestCheck?.searchedNames.join(", ") || lead.name}.
             </p>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
               <p style={{ fontSize: "0.8125rem", color: "var(--text-muted)" }}>
-                {latestCheck.matchCount} potential match{latestCheck.matchCount > 1 ? "es" : ""} — attorney review required.
+                {latestCheck.matchCount} potential match{latestCheck.matchCount > 1 ? "es" : ""} · {screen?.approved?"Reviewed":"Review matches"}.
               </p>
               {latestCheck.matches.map((m, i) => (
                 <div key={i} style={{ border: "1px solid var(--border, #e5e0d5)", borderRadius: "var(--radius-sm, 8px)", padding: "0.75rem" }}>

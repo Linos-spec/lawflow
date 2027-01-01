@@ -7,6 +7,7 @@
 export type Role = "ADMIN" | "PARTNER" | "ASSOCIATE" | "PARALEGAL";
 
 export type Permission =
+  | "conflict.review"
   | "matter.delete"
   | "client.delete"
   | "client.export"
@@ -16,6 +17,7 @@ export type Permission =
   | "firm.config";
 
 const PERMISSIONS: Record<Permission, Role[]> = {
+  "conflict.review": ["ADMIN","PARTNER"],
   "matter.delete": ["ADMIN", "PARTNER"],
   "client.delete": ["ADMIN"],
   "client.export": ["ADMIN", "PARTNER"],

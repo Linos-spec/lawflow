@@ -84,13 +84,15 @@ export default function NewCaseWizard() {
 
   const effectiveClientName = form.clientMode === "existing" ? form.clientName : form.newClientName;
 
+  const [opponents,setOpponents]=useState("");
+  const opposingParties=opponents.split(",").map(s=>s.trim()).filter(Boolean);
   const runConflict = async () => {
     if (!effectiveClientName.trim()) { toast.error("Enter or pick a client first"); return; }
     setChecking(true);
     try {
       const res = await fetch("/api/v1/conflicts/check", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: effectiveClientName }),
+        body: JSON.stringify({ name: effectiveClientName,adverseParties:opposingParties }),
       });
       const j = await res.json();
       if (j.success) set("conflict", { status: j.data.status, matchCount: j.data.matchCount });
@@ -123,7 +125,7 @@ export default function NewCaseWizard() {
       const clientId = await ensureClient();
       if (!clientId) return;
       const payload: Record<string, unknown> = {
-        clientId, title: form.title, caseType: form.caseType, status: "OPEN",
+        opposingParties, clientId, title: form.title, caseType: form.caseType, status: "OPEN",
         matterSubtype: form.matterSubtype || undefined, caseNumber: form.caseNumber || undefined,
         description: form.description || undefined, jurisdiction: form.jurisdiction || undefined,
         courtName: form.courtName || undefined, responsibleAttorneyId: form.responsibleAttorneyId || undefined,
@@ -238,6 +240,7 @@ export default function NewCaseWizard() {
                   {checking ? <Loader2 style={{ width: 15, height: 15, animation: "spin 1s linear infinite" }} /> : <ShieldQuestion style={{ width: 15, height: 15 }} />} Run check
                 </button>
               </div>
+              <Field label="Opposing parties (comma-separated)"><input style={inputStyle} value={opponents} onChange={e=>{setOpponents(e.target.value);set("conflict",null)}}/></Field>
               {form.conflict && (
                 <div style={{ marginTop: "0.6rem", display: "flex", alignItems: "center", gap: 6, fontSize: "0.85rem", fontWeight: 600, color: form.conflict.status === "CLEAR" ? "var(--success)" : form.conflict.status === "PENDING" ? "var(--text-muted)" : "var(--danger)" }}>
                   {form.conflict.status === "CLEAR" ? <ShieldCheck style={{ width: 16, height: 16 }} /> : <ShieldAlert style={{ width: 16, height: 16 }} />}

@@ -1,3 +1,5 @@
+import { currentScreen } from "@/lib/conflict-review";
+import { can } from "@/lib/rbac";
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getOrgFirmIds, unauthorizedResponse } from "@/lib/auth-guard";
@@ -20,7 +22,15 @@ export async function GET(
   });
 
   if (!lead) return errorResponse("Lead not found", 404);
-  return successResponse(lead);
+  const screening = lead.convertedClientId ? null : await currentScreen(prisma,lead);
+  const firm = lead.caseType === "FAMILY" && !lead.convertedClientId
+    ? await prisma.firm.findUniqueOrThrow({where:{id:ctx.firmId},select:{aiAutoCreateMatter:true}})
+    : null;
+  const review = await prisma.intakeEvent.findFirst({
+    where:{leadId,firmId:ctx.firmId,type:"conflict_review"},
+    orderBy:{createdAt:"desc"},select:{actorLabel:true,createdAt:true,note:true}
+  });
+  return successResponse({...lead,review,confirmMatter:firm?.aiAutoCreateMatter===false,screening, canReview:can(ctx.role,"conflict.review")});
 }
 
 export async function PATCH(
@@ -35,7 +45,7 @@ export async function PATCH(
   // Ensure the lead belongs to this firm (prevents cross-firm updates).
   const existing = await prisma.lead.findFirst({
     where: { id: leadId, firmId: ctx.firmId },
-    select: { id: true },
+    select: { id: true,convertedClientId:true },
   });
   if (!existing) return errorResponse("Lead not found", 404);
 
@@ -43,11 +53,12 @@ export async function PATCH(
     const body = await request.json();
     const input = updateLeadSchema.parse(body);
 
+    if(existing.convertedClientId && input.stage)return errorResponse("Converted leads cannot change stage.",409);
     const updated = await prisma.lead.update({
-      where: { id: leadId },
+      where: { id: leadId, firmId: ctx.firmId,...(input.stage?{convertedClientId:null}:{}) },
       data: {
         ...(input.stage && { stage: input.stage }),
-        ...(input.conflictStatus && { conflictStatus: input.conflictStatus }),
+
         ...(input.notes !== undefined && { notes: input.notes }),
         ...(input.nextFollowUpAt !== undefined && {
           nextFollowUpAt: input.nextFollowUpAt ? new Date(input.nextFollowUpAt) : null,

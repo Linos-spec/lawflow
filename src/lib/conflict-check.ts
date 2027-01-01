@@ -82,20 +82,20 @@ export async function runConflictCheck(params: {
   adverseParties?: string[];
   /** Exclude this lead from the search (when re-checking an existing lead) */
   excludeLeadId?: string;
-}): Promise<ConflictResult> {
+}, db: Pick<typeof prisma,"client"|"case"|"lead"> = prisma): Promise<ConflictResult> {
   const { firmId, name, adverseParties = [], excludeLeadId } = params;
   const searchedNames = [name, ...adverseParties].map((n) => n.trim()).filter(Boolean);
 
   const [clients, cases, leads] = await Promise.all([
-    prisma.client.findMany({
+    db.client.findMany({
       where: { firmId },
       select: { id: true, name: true, company: true },
     }),
-    prisma.case.findMany({
+    db.case.findMany({
       where: { firmId },
-      select: { id: true, title: true, client: { select: { name: true } } },
+      select: { id: true, title: true, opposingParties:true, familyPlan:true, client: { select: { name: true } } },
     }),
-    prisma.lead.findMany({
+    db.lead.findMany({
       where: { firmId, ...(excludeLeadId ? { id: { not: excludeLeadId } } : {}) },
       select: { id: true, name: true, adverseParties: true },
     }),
@@ -130,6 +130,13 @@ export async function runConflictCheck(params: {
 
     // Against parties named in existing cases (via case title + client name).
     for (const cs of cases) {
+      const plan = cs.familyPlan as { parties?: {name:string;role:string}[] } | null;
+      const parties = [...cs.opposingParties.map(name=>({name,role:"Opposing party"})),...(plan?.parties ?? [])];
+      for (const party of parties) {
+        const score=similarity(searched,party.name);
+        if(score>=WEAK) matches.push({type:"CASE",id:cs.id,name:cs.title,matchedOn:searched,role,score,
+          reason: `${role} "${searched}" matches ${party.role} "${party.name}" on ${cs.title}.`});
+      }
       const candidates = [cs.title, cs.client?.name].filter(Boolean) as string[];
       const score = Math.max(...candidates.map((cand) => similarity(searched, cand)), 0);
       if (score >= WEAK) {
@@ -148,6 +155,7 @@ export async function runConflictCheck(params: {
     // Against other leads and their adverse parties.
     for (const l of leads) {
       const candidates = [l.name, ...(l.adverseParties || [])];
+      const opposing=l.adverseParties.find(n=>similarity(searched,n)>=WEAK);
       const score = Math.max(...candidates.map((cand) => similarity(searched, cand)), 0);
       if (score >= WEAK) {
         matches.push({
@@ -157,7 +165,7 @@ export async function runConflictCheck(params: {
           matchedOn: searched,
           role,
           score,
-          reason: `"${searched}" resembles another lead "${l.name}" or its adverse parties.`,
+          reason: opposing ? `"${searched}" matches opposing party "${opposing}" on lead "${l.name}".` : `"${searched}" resembles lead "${l.name}".`,
         });
       }
     }
@@ -166,11 +174,11 @@ export async function runConflictCheck(params: {
   // Keep the strongest match per (type,id) pair.
   const dedup = new Map<string, ConflictMatch>();
   for (const m of matches) {
-    const key = `${m.type}:${m.id}`;
+    const key = JSON.stringify([m.type,m.id,m.role,m.matchedOn,m.reason]);
     const existing = dedup.get(key);
     if (!existing || m.score > existing.score) dedup.set(key, m);
   }
-  const finalMatches = [...dedup.values()].sort((a, b) => b.score - a.score);
+  const finalMatches = [...dedup.values()].sort((a, b) => b.score - a.score || JSON.stringify(a).localeCompare(JSON.stringify(b)));
 
   const status = classify(finalMatches);
 

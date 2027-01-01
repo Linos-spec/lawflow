@@ -60,6 +60,7 @@ export async function POST(request: NextRequest) {
       source: "WEBSITE",
       caseType: input.caseType,
       description,
+      contactSafety:input.contactSafety,
       adverseParties: input.adverseParties,
       answers,
       clientType: input.clientType,

@@ -1,4 +1,5 @@
 "use client";
+import {FamilyIntake,initialIntake,intakeFields} from "@/components/contact-safety";
 
 import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
@@ -62,7 +63,7 @@ function fmtReceived(iso: string): string {
 }
 
 function nextStepFor(l: LeadRow): string {
-  if (l.conflictStatus === "POTENTIAL" || l.conflictStatus === "CONFLICT") return "Review conflict first";
+  if (l.conflictStatus === "PENDING" || l.conflictStatus === "POTENTIAL" || l.conflictStatus === "CONFLICT") return "Review conflict first";
   if (l.aiNextSteps && l.aiNextSteps[0]) return l.aiNextSteps[0];
   return STAGE_NEXT[l.stage] || "—";
 }
@@ -121,7 +122,7 @@ export default function LeadsPage() {
     return {
       needFirstResponse: needResp.length,
       oldestWaiting: oldest != null ? humanAge(oldest) : null,
-      conflictsToReview: leads.filter((l) => ["POTENTIAL", "CONFLICT"].includes(l.conflictStatus)).length,
+      conflictsToReview: leads.filter((l) => ["PENDING","POTENTIAL", "CONFLICT"].includes(l.conflictStatus)).length,
       consultsScheduled: leads.filter((l) => l.stage === "CONSULT_SCHEDULED").length,
       avgScore: avg,
     };
@@ -138,7 +139,7 @@ export default function LeadsPage() {
     return leads.filter((l) => {
       if (t?.stages && !t.stages.includes(l.stage)) return false;
       if (chip === "needs" && l.stage !== "NEW") return false;
-      if (chip === "conflict" && !["POTENTIAL", "CONFLICT"].includes(l.conflictStatus)) return false;
+      if (chip === "conflict" && !["PENDING","POTENTIAL", "CONFLICT"].includes(l.conflictStatus)) return false;
       if (chip === "consult" && l.stage !== "CONSULT_SCHEDULED") return false;
       if (chip === "retained" && l.stage !== "CONVERTED") return false;
       if (q) {
@@ -351,6 +352,7 @@ function AddLeadModal({ onClose, onCreated }: { onClose: () => void; onCreated: 
   const [source, setSource] = useState("PHONE");
   const [caseType, setCaseType] = useState("OTHER");
   const [description, setDescription] = useState("");
+  const [family,setFamily]=useState(initialIntake);
   const [adverse, setAdverse] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -363,6 +365,7 @@ function AddLeadModal({ onClose, onCreated }: { onClose: () => void; onCreated: 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name, phone, email, source, caseType, description,
+          ...(caseType==="FAMILY"?intakeFields(family):{}),
           adverseParties: adverse.split(",").map((s) => s.trim()).filter(Boolean),
         }),
       });
@@ -404,6 +407,7 @@ function AddLeadModal({ onClose, onCreated }: { onClose: () => void; onCreated: 
             </div>
           </div>
           <div><label className="lf-label">What do they need?</label><textarea className="lf-input" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} style={{ resize: "vertical" }} /></div>
+          {caseType==="FAMILY"&&<FamilyIntake value={family} onChange={setFamily}/>}
           <div><label className="lf-label">Opposing parties (comma-separated)</label><input className="lf-input" value={adverse} onChange={(e) => setAdverse(e.target.value)} placeholder="Acme Corp, John Smith" /></div>
           <button onClick={submit} disabled={saving} className="lf-btn lf-btn-gold" style={{ padding: "0.75rem", marginTop: "0.25rem", opacity: saving ? 0.6 : 1 }}>
             {saving && <Loader2 style={{ width: 18, height: 18, animation: "spin 1s linear infinite" }} />} Add &amp; run conflict check

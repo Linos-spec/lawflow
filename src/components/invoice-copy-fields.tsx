@@ -82,6 +82,7 @@ export function InvoiceCopyFields({
           onChange={(e) => onChange({ ...copy, subject: e.target.value })}
         />
       </label>
+      <button className="lf-btn lf-btn-outline" type="button" onClick={()=>onChange({...copy,subject:"A message from our office"})}>Use neutral subject</button>
       {!defaults && !copy.subject.trim() && (
         <span className="block text-red-700">Enter an email subject.</span>
       )}

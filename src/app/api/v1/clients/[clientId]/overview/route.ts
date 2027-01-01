@@ -85,6 +85,7 @@ export async function GET(
 
   return successResponse({
     client: {
+      preferredContactMethod:client.preferredContactMethod,permitEmail:client.permitEmail,permitText:client.permitText,permitVoicemail:client.permitVoicemail,bestTimeToContact:client.bestTimeToContact,communicationRestrictions:client.communicationRestrictions,
       id: client.id, name: client.name, email: client.email, phone: client.phone,
       address: client.address, clientType: client.clientType, company: client.company,
       notes: client.notes, createdAt: client.createdAt,

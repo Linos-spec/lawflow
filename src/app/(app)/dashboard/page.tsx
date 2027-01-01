@@ -239,6 +239,8 @@ export default function DashboardPage() {
           New case
         </Link>
       </header>
+      {!!overview.hearingReviews?.length&&<section className="lf-card p-4 mb-4"><h2 className="font-semibold">Dates awaiting review</h2>{overview.hearingReviews.map(item=><Link className="block underline" key={item.id} href={"/cases/"+item.id}>{item.title}{item.mine?" · Assigned to you":""}</Link>)}</section>}
+      {!overview.recent.length&&<p className="lf-card p-4 mb-4">First family case? <Link className="underline" href="/register/demo">Try the guided demo</Link> or <Link className="underline" href="/leads?new=1">start with intake and a conflict check</Link>.</p>}
       <div className="metrics">
         {metrics.map((m) => (
           <Link
@@ -440,6 +442,7 @@ const colors: Record<string, string> = {
   ARCHIVED: "#92a0b4",
 };
 interface Overview {
+  hearingReviews?:{id:string;title:string;mine:boolean}[];
   statuses: { status: string; _count: number }[];
   deadlines: DeadlineRecord[];
   recent: CaseRecord[];

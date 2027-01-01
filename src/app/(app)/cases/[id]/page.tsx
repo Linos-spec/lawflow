@@ -1,4 +1,7 @@
 "use client";
+import {FamilyPanel,type FamilyFields} from "@/components/case/family-panel";
+import {ContactNotice} from "@/components/contact-safety";
+import type {ContactInfo} from "@/lib/contact-safety";
 
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useFirm } from "@/components/providers/firm-provider";
@@ -19,11 +22,11 @@ import {
 import { toast } from "sonner";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
-interface CaseClient { id: string; name: string; email: string; phone: string | null; clientType: string; company: string | null; }
+interface CaseClient extends ContactInfo { id: string; name: string; email: string; phone: string | null; clientType: string; company: string | null; }
 interface CaseDeadline { id: string; title: string; dueDate: string; deadlineType: string; status: string; priority: string; }
 interface BillingLineItem { id: string; description: string; quantity: number; rate: number; amount: number; }
 interface BillingRecord { id: string; invoiceNumber: string; totalAmount: number; paidAmount: number; paymentStatus: string; issueDate: string | null; dueDate: string | null; lineItems: BillingLineItem[]; }
-interface CaseData {
+interface CaseData extends FamilyFields {
   id: string; caseNumber: string; title: string; description: string | null; status: string; caseType: string; priority: string; notes: string | null; createdAt: string;
   openedDate: string | null; filingDate: string | null; statuteOfLimitations: string | null; jurisdiction: string | null; courtName: string | null;
   responsibleAttorneyId: string | null; assignedTeamIds: string[]; opposingParties: string[]; opposingCounsel: string | null;
@@ -204,6 +207,8 @@ export default function CaseWorkspace() {
         })}
       </div>
 
+      <ContactNotice client={c.client}/>
+      {tab==="overview"&&c.caseType==="FAMILY"&&<FamilyPanel key={c.id+c.updatedAt} matter={c} owner={users.find(u=>u.id===c.hearingOwnerId)?.name} reload={loadCase}/>}
       {/* ── OVERVIEW ── */}
       {tab === "overview" && (
         <div className="module-split asymmetric">

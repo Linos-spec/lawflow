@@ -1,5 +1,7 @@
 import { allocateCaseNumber } from "@/lib/case-number";
 import { validFirmLinks } from "@/lib/firm-links";
+import {builtInWorkflowFor,instantiateWorkflow} from "@/lib/workflow";
+import {initialPlan} from "@/lib/family-plan";
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getOrgFirmIds, unauthorizedResponse } from "@/lib/auth-guard";
@@ -80,13 +82,14 @@ export async function POST(request: NextRequest) {
     const firmId=ctx.firmId;
     const newCase=await prisma.$transaction(async tx=>{
     const caseNumber=override||await allocateCaseNumber(tx,firmId,"manual");
-    return tx.case.create({
-      data: { ...normalizeCaseInput(validated), caseNumber, firmId },
+    const created=await tx.case.create({
+      data: { ...normalizeCaseInput(validated), familyPlan:validated.caseType==="FAMILY"?initialPlan(validated.matterSubtype):undefined, caseNumber, firmId },
       include: {
         client: { select: { id: true, name: true } },
       },
     });
-
+    if(created.caseType==="FAMILY")await instantiateWorkflow({firmId,caseId:created.id,steps:builtInWorkflowFor("FAMILY",created.matterSubtype)!,defaultAssigneeId:created.responsibleAttorneyId||ctx.userId},tx)
+    return created
     });
     await logAudit({ firmId: ctx.firmId, userId: ctx.userId, action: "case.create", entity: "Case", entityId: newCase.id, entityLabel: `${newCase.caseNumber} · ${newCase.title}` });
     return successResponse(newCase, 201);
