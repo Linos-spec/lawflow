@@ -33,6 +33,15 @@ export const planSchema = z.object({
   holidayPriority: z.boolean().optional(),
   jurisdiction: z.string().max(160).optional(),
   clauses: z.record(z.string(), z.string().max(10000)).optional(),
+  handoffHistory: z
+    .array(
+      z.object({
+        status: z.string(),
+        by: z.string().optional(),
+        at: z.string().optional(),
+      }),
+    )
+    .optional(),
   handoffBy: z.string().optional(),
   handoffAt: z.string().optional(),
   handoff: z
@@ -48,6 +57,7 @@ export const planSchema = z.object({
       z
         .object({
           kind: z.enum(categories),
+          childId: z.string().uuid().optional(),
           parent: z.string().max(150).optional(),
           skip: z.array(z.string().date()).max(500).optional(),
           title: z.string().trim().min(1).max(300),
@@ -87,6 +97,7 @@ export const planSchema = z.object({
   parties: z
     .array(
       z.object({
+        childId: z.string().uuid().optional(),
         role: z.enum(roles),
         aliases: z.string().max(500).optional(),
         relationship: z.string().max(300).optional(),
@@ -135,14 +146,96 @@ export function subtypeOf(answers: unknown) {
   return typeof value === "string" ? value.trim().slice(0, 100) || null : null;
 }
 
-// Split candidate events only. Human review supplies every calendar date.
+// Keep the source wording. Recognition creates review items, never events.
+const months = [
+  "jan",
+  "feb",
+  "mar",
+  "apr",
+  "may",
+  "jun",
+  "jul",
+  "aug",
+  "sep",
+  "oct",
+  "nov",
+  "dec",
+];
+const monthName =
+  /(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?/
+    .source;
+const dayNumber = /\d{1,2}(?:st|nd|rd|th)?/.source;
+const written =
+  "(?:" +
+  monthName +
+  "\\s+" +
+  dayNumber +
+  "|" +
+  dayNumber +
+  "\\s+" +
+  monthName +
+  ")(?:,?\\s+\\d{4})?";
+const numeric =
+  /(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}(?:[-/](?:\d{4}|\d{2}))?)/
+    .source;
+const datePattern = new RegExp(
+  "\\b(?:" + written + "|" + numeric + ")\\b",
+  "gi",
+);
+export function dateMismatch(source: string, date: string) {
+  const token = source.match(datePattern)?.[0];
+  if (!token || !date) return false;
+  const [year, month, day] = date.split("-").map(Number);
+  const nums = token.match(/\d+/g)!.map(Number);
+  const label = token.match(/[a-z]{3,}/i)?.[0];
+  if (label)
+    return (
+      months.indexOf(label.slice(0, 3).toLowerCase()) + 1 !== month ||
+      nums[0] !== day ||
+      !!(nums[1] && nums[1] !== year)
+    );
+  const [a, b, c] = nums;
+  if (a > 999) return a !== year || b !== month || c !== day;
+  return (
+    !!(c && c !== year && c !== year % 100) ||
+    !((a === month && b === day) || (b === month && a === day))
+  );
+}
+function expand(line: string) {
+  const found = [...line.matchAll(datePattern)];
+  if (found.length < 2) return [line];
+  const parts: string[] = [];
+  let start = 0;
+  for (let i = 1; i < found.length; i++) {
+    const prev = found[i - 1],
+      end = prev.index! + prev[0].length;
+    const gap = line.slice(end, found[i].index);
+    const pivot = /[,;]\s*|\s+(?:with|and|then|or)\s+|(?<=[.!?])\s+/i.exec(gap);
+    const cut = pivot ? end + pivot.index + pivot[0].length : found[i].index!;
+    parts.push(line.slice(start, cut).trim().replace(/,$/, ""));
+    start = cut;
+  }
+  return [...parts, line.slice(start).trim()];
+}
+export function reviewItems(
+  text: string | null,
+  owners: string[] = [],
+  fallback = "",
+) {
+  return (text || "").split(/[;\n]+/).flatMap((line, i) =>
+    line.trim()
+      ? line
+          .trim()
+          .split(
+            /(?<=[.!?])\s+(?=(?:hearing|court|file|serve|trial|disclosure|conference|mediation|submit|deadline|meeting|filing|submissions)\b)/i,
+          )
+          .flatMap(expand)
+          .map((source) => ({ source, owner: owners[i] || fallback }))
+      : [],
+  );
+}
 export function reported(text: string | null) {
-  return (text || "")
-    .split(
-      /(?:[.!?]\s+(?=[A-Z])|[;\n]+|,\s*(?!\d{4}\b)(?=(?:[A-Za-z]+\s+){0,3}(?:hearing|conference|trial|disclosure|deadline|filing|mediation|meeting|\d{1,2}\/|\d{4}-|[a-z]{3,9}\s+\d)\b)|\s+and\s+(?=(?:trial|hearing|disclosure|filing|conference)\b))/i,
-    )
-    .map((s) => s.trim())
-    .filter(Boolean);
+  return reviewItems(text).map((v) => v.source);
 }
 
 export function withOpponents(plan: Plan, names: string[]): Plan {

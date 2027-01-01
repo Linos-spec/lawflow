@@ -1,3 +1,4 @@
+import {can} from "@/lib/rbac";
 import {reported} from "@/lib/family-plan";
 import { dayBoundary } from "@/lib/workspace-date";
 import { prisma } from "@/lib/prisma";
@@ -95,7 +96,8 @@ export async function GET(request: Request) {
     prisma.billingRecord.count({ where: { firmId, paymentStatus: "OVERDUE" } }),
     prisma.document.count({ where: { firmId, signatureStatus: "PENDING" } }),
   ]);
-  return successResponse({
+  const pendingChanges=can(ctx.role,"conflict.review")?await prisma.partyChange.findMany({where:{firmId,matter:{firmId}},select:{id:true,caseId:true,matter:{select:{caseNumber:true}}},orderBy:{createdAt:"asc"}}):[]
+  return successResponse({pendingChanges,
     hearingReviews:hearingReviews.map(r=>({id:r.id,title:r.title,count:reported(r.hearingReview).length,mine:r.hearingOwnerId===ctx.userId||r.hearingOwners.includes(ctx.userId)})),
     statuses,
     recent,

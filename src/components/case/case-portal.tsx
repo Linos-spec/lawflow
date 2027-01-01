@@ -35,10 +35,10 @@ export function CasePortal({ caseId,refresh }: { caseId: string;refresh?:()=>voi
   const enable = async () => {
     setBusy(true);
     try {
-      const res = await fetch(`/api/v1/cases/${caseId}/portal`, { method: "POST" });
+      const res = await fetch(`/api/v1/cases/${caseId}/portal`, { method: "POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pin:pinInput}) });
       const json = await res.json();
       if (!res.ok) { toast.error(json.error || "Failed"); return; }
-      refresh?.();setEnabled(true); setUrl(json.data.portalUrl);
+      refresh?.();setPinInput("");setEnabled(true); setUrl(json.data.portalUrl);
       try { await navigator.clipboard.writeText(json.data.portalUrl); } catch {}
       toast.success("Client portal enabled — link copied");
     } finally { setBusy(false); }
@@ -48,7 +48,7 @@ export function CasePortal({ caseId,refresh }: { caseId: string;refresh?:()=>voi
     setBusy(true);
     try {
       const result=await fetch(`/api/v1/cases/${caseId}/portal`, { method: "DELETE" });if(!result.ok){toast.error("Could not revoke access");return}refresh?.();
-      setEnabled(false);
+      setEnabled(false);setPinInput("");setUrl(null);
       toast.success("Client portal turned off");
     } finally { setBusy(false); }
   };
@@ -86,6 +86,7 @@ export function CasePortal({ caseId,refresh }: { caseId: string;refresh?:()=>voi
       {!enabled ? (
         <>
           <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)", marginBottom: "0.75rem" }}>Give your client a secure, mobile-friendly link to track progress, view documents, message you, and see their balance — no login required.</p>
+          {pinSet&&<label>Replacement link PIN (4–8 digits)<input className="lf-input" inputMode="numeric" type="password" maxLength={8} value={pinInput} onChange={e=>setPinInput(e.target.value.replace(/\D/g,""))}/></label>}
           <button onClick={enable} disabled={busy} className="lf-btn lf-btn-gold" style={{ padding: "0.5rem 1rem" }}>
             {busy ? <Loader2 style={{ width: 16, height: 16, animation: "spin 1s linear infinite" }} /> : <MonitorSmartphone style={{ width: 16, height: 16 }} />} Enable portal
           </button>

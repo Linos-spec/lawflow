@@ -577,6 +577,7 @@ model RelatedContact {
 }
 
 model Case {
+  partyChanges PartyChange[]
   familyPlan Json?
   hearingReview String?
   hearingOwnerId String?
@@ -1129,4 +1130,17 @@ model AuditLog {
   @@index([firmId, createdAt])
   @@index([userId])
   @@index([entity, entityId])
+}
+
+model PartyChange {
+  id String @id @default(cuid())
+  caseId String
+  matter Case @relation(fields:[caseId],references:[id],onDelete:Cascade)
+  firmId String
+  requestedBy String
+  createdAt DateTime @default(now())
+  baseline String
+  proposed Json
+  @@unique([caseId,baseline])
+  @@index([firmId,createdAt])
 }

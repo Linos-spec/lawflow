@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PartyDecision, type PartyReview } from "../party-review";
 import { FamilyRegister } from "./family-register";
 import {
-  reported,
+  dateMismatch,
+  reviewItems,
   initialPlan,
   withOpponents,
   roles,
@@ -11,6 +12,13 @@ import {
   type Plan,
 } from "@/lib/family-plan";
 export interface FamilyFields {
+  pendingChanges?: {
+    id: string;
+    proposed: Plan["parties"];
+    stale: boolean;
+    requestedBy: string;
+    createdAt: string;
+  }[];
   portalActive: boolean;
   updatedAt: string;
   matterSubtype: string | null;
@@ -21,18 +29,23 @@ export interface FamilyFields {
   hearingDeadlineId: string | null;
 }
 export function FamilyPanel({
+  recover,
+  remember,
   matter: m,
   docs,
   users,
   owner,
   reload,
 }: {
+  recover?: Plan["clauses"];
+  remember: (clauses: Plan["clauses"]) => void;
   docs: { id: string; title: string; currentVersionId?: string | null }[];
   users: { id: string; name: string }[];
   matter: FamilyFields & {
     deadlines: { id: string; dueDate: string; title: string; status: string }[];
     id: string;
     opposingParties: string[];
+    client: { name: string };
   };
   owner?: string;
   reload: () => Promise<void>;
@@ -46,7 +59,13 @@ export function FamilyPanel({
   const [review, setReview] = useState<PartyReview | null>(null);
   const [date, setDate] = useState("");
   const [title, setTitle] = useState("Family court hearing");
-  const events = reported(m.hearingReview);
+  const items = reviewItems(
+    m.hearingReview,
+    m.hearingOwners,
+    m.hearingOwnerId || "",
+  );
+  const events = items.map((v) => v.source);
+  const [correction, explain] = useState("");
   const [index, choose] = useState(0);
   const [split, editSplit] = useState(events[0] || "");
   const [info, setInfo] = useState({
@@ -75,8 +94,39 @@ export function FamilyPanel({
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [declines, setDeclines] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = true;
+    };
+    const leave = (e: MouseEvent) => {
+      const link = e.target instanceof Element ? e.target.closest("a") : null;
+      if (
+        link &&
+        link.target !== "_blank" &&
+        !link.download &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !window.confirm(
+          "Leave this matter and discard unsaved checklist changes?",
+        )
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    document.addEventListener("click", leave, true);
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      document.removeEventListener("click", leave, true);
+      window.removeEventListener("beforeunload", warn);
+    };
+  }, [dirty]);
   function change(next: Plan) {
     setReview(null);
+    if (next.clauses !== plan.clauses) remember(next.clauses);
     setPlan(next);
     setDirty(true);
   }
@@ -94,6 +144,7 @@ export function FamilyPanel({
         toast.error(reply.error);
         return;
       }
+      remember(undefined);
       toast.success("Matter updated");
       await reload();
     } catch {
@@ -110,11 +161,91 @@ export function FamilyPanel({
       <h2 className="font-semibold">
         Family law · {m.matterSubtype || "Matter checklist"}
       </h2>
+      {recover && recover !== plan.clauses && (
+        <div role="alert">
+          Unsaved clauses from before the matter refreshed.{" "}
+          <button
+            className="underline"
+            onClick={() => change({ ...plan, clauses: recover })}
+          >
+            Restore unsaved clauses
+          </button>{" "}
+          <button className="underline" onClick={() => remember(undefined)}>
+            Discard copy
+          </button>
+        </div>
+      )}
+      {dirty && (
+        <p role="status">
+          Unsaved changes are kept while switching case sections. Save the
+          checklist before leaving this matter.
+        </p>
+      )}
+      {m.pendingChanges?.map((q) => (
+        <div className="border rounded p-3 space-y-2" key={q.id}>
+          <strong>
+            Pending conflict review ·{" "}
+            {users.find((u) => u.id === q.requestedBy)?.name || "Firm staff"} ·{" "}
+            {new Date(q.createdAt).toLocaleDateString()}
+          </strong>
+          <p>
+            Proposed party list ·{" "}
+            {q.proposed
+              .map(
+                (p) =>
+                  p.role +
+                  " · " +
+                  p.name +
+                  (p.aliases ? " (" + p.aliases + ")" : ""),
+              )
+              .join(", ")}
+          </p>
+          {q.stale ? (
+            <p>
+              The party list has changed. Reconcile manually and close this
+              request with a reason.
+            </p>
+          ) : (
+            <button
+              className="lf-btn lf-btn-outline"
+              disabled={dirty || busy}
+              onClick={() => {
+                change({ ...plan, parties: q.proposed });
+                document
+                  .getElementById("family-checklist")
+                  ?.setAttribute("open", "");
+              }}
+            >
+              Load proposal for screening
+            </button>
+          )}
+          <label>
+            Reason to decline
+            <input
+              className="lf-input"
+              maxLength={500}
+              value={declines[q.id] || ""}
+              onChange={(e) =>
+                setDeclines({ ...declines, [q.id]: e.target.value })
+              }
+            />
+          </label>
+          <button
+            className="lf-btn lf-btn-outline"
+            disabled={dirty || busy || !(declines[q.id]?.trim().length >= 8)}
+            onClick={() =>
+              send({ action: "decline", id: q.id, reason: declines[q.id] })
+            }
+          >
+            Decline proposal
+          </button>
+        </div>
+      ))}
       {m.hearingReview && (
         <fieldset disabled={busy || dirty} className="space-y-2 min-w-0">
           <legend className="font-semibold">
             Date awaiting review ·{" "}
-            {users.find((u) => u.id === m.hearingOwners[index])?.name ||
+            {users.find((u) => u.id === items[index]?.owner)?.name ||
               owner ||
               "Intake reviewer"}
           </legend>
@@ -129,6 +260,7 @@ export function FamilyPanel({
                     className="underline ml-2"
                     onClick={() => {
                       choose(i);
+                      explain("");
                       checkDates(false);
                       wholeDay(false);
                       editSplit(v);
@@ -155,7 +287,7 @@ export function FamilyPanel({
                   <select
                     className="lf-input"
                     aria-label={"Event reviewer " + (i + 1)}
-                    value={m.hearingOwners[i] || m.hearingOwnerId || ""}
+                    value={items[i]?.owner || m.hearingOwnerId || ""}
                     onChange={(e) =>
                       send({
                         action: "assign",
@@ -258,6 +390,17 @@ export function FamilyPanel({
               </label>
             ))}
           </div>
+          {dateMismatch(events[index], date) && (
+            <label>
+              Reported date differs · Explain the correction
+              <input
+                className="lf-input"
+                maxLength={300}
+                value={correction}
+                onChange={(e) => explain(e.target.value)}
+              />
+            </label>
+          )}
           {same.length > 0 && (
             <label>
               Existing events on this date
@@ -293,6 +436,7 @@ export function FamilyPanel({
                 value={date}
                 onChange={(e) => {
                   setDate(e.target.value);
+                  explain("");
                   selectLink("");
                 }}
               />
@@ -301,6 +445,8 @@ export function FamilyPanel({
               className="lf-btn lf-btn-primary"
               disabled={
                 !reconciled ||
+                (dateMismatch(events[index], date) &&
+                  correction.trim().length < 8) ||
                 (!info.time && !allDay) ||
                 !date ||
                 !title.trim() ||
@@ -310,6 +456,7 @@ export function FamilyPanel({
                 send({
                   action: "confirm",
                   reconciled,
+                  correction,
                   allDay,
                   index,
                   date,
@@ -338,7 +485,12 @@ export function FamilyPanel({
             </label>
             <button
               className="lf-btn lf-btn-outline"
-              disabled={!reconciled || reason.trim().length < 3}
+              disabled={
+                !reconciled ||
+                (dateMismatch(events[index], date) &&
+                  correction.trim().length < 8) ||
+                reason.trim().length < 3
+              }
               onClick={() =>
                 send({ action: "dismiss", index, reason, reconciled })
               }
@@ -348,7 +500,7 @@ export function FamilyPanel({
           </details>
         </fieldset>
       )}
-      <details open={dirty || undefined}>
+      <details id="family-checklist" open={dirty || undefined}>
         <summary className="cursor-pointer font-medium">
           People and documents · Family records and drafts ·{" "}
           {plan.parties.length} related people ·{" "}
@@ -368,8 +520,15 @@ export function FamilyPanel({
                 " on " +
                 new Date(plan.handoffAt).toLocaleString()}
           </p>
+          {plan.handoffHistory?.map((h, i) => (
+            <p key={i}>
+              Previous link · {h.status} ·{" "}
+              {users.find((u) => u.id === h.by)?.name || "Staff"}{" "}
+              {h.at && new Date(h.at).toLocaleString()}
+            </p>
+          ))}
           <label>
-            Safe portal handoff · historical record
+            Safe portal handoff · current link
             <select
               className="lf-input"
               value={plan.handoff || ""}
@@ -630,7 +789,13 @@ export function FamilyPanel({
             tasks. Update the checklist to close them.
           </p>
           {review && <PartyDecision review={review} onChange={setReview} />}
-          <FamilyRegister caseId={m.id} plan={plan} change={change} />
+          <FamilyRegister
+            dirty={dirty}
+            client={m.client.name}
+            caseId={m.id}
+            plan={plan}
+            change={change}
+          />
           <div className="flex flex-wrap gap-2">
             <button
               className="lf-btn lf-btn-outline"

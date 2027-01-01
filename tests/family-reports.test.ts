@@ -1,7 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ledger, parenting, type Entry } from "../src/lib/family-reports";
-import { reported } from "../src/lib/family-plan";
+import {
+  childSchedules,
+  ledger,
+  parenting,
+  type Entry,
+} from "../src/lib/family-reports";
+import { reported, dateMismatch, reviewItems } from "../src/lib/family-plan";
 
 const row: Entry = {
   kind: "Parenting exchange",
@@ -59,4 +64,50 @@ test("Court notice prose and civil date commas", () => {
     3,
   );
   assert.equal(reported("Trial May 18, 2030").length, 1);
+});
+
+test("Notice candidates retain dates, owners and clock abbreviations", () => {
+  const compact =
+    "Hearing on July 10 at 9 am with disclosure due July 3 and submissions by July 8.";
+  assert.equal(reported(compact).length, 3);
+  assert.equal(
+    reported(
+      "Hearing at 9 a.m. in Room 3 on Aug. 12. File affidavits by Aug. 1.",
+    ).length,
+    2,
+  );
+  assert.equal(reported("2028-03-12 and 2028-03-15, 16 March 2028").length, 3);
+  assert.deepEqual(
+    reviewItems(compact + "\nOther", "ab".split("")).map((i) => i.owner),
+    ["a", "a", "a", "b"],
+  );
+  assert.ok(dateMismatch("Trial August 22", "2030-08-02"));
+  assert.equal(dateMismatch("Trial Aug. 2, 2030", "2030-08-02"), false);
+  assert.ok(dateMismatch("Trial 2031-04-10", "2030-04-10"));
+});
+test("Sibling nights are independent and shared copies hide names and notes", () => {
+  const parties = ["Older", "Younger"].map((name, i) => ({
+    name,
+    role: "Child" as const,
+    childId: String(i),
+  }));
+  const rows = parties.map((p) => ({
+    ...row,
+    childId: p.childId,
+    parent: "Parent " + p.childId,
+    details: "private",
+  }));
+  const result = childSchedules(rows, "2030-05", true, parties);
+  assert.equal(result.reports.length, 2);
+  assert.ok(
+    result.reports.every(
+      (r) => !r.days[0].overlap && r.summary[0].includes("5 nights"),
+    ),
+  );
+  assert.doesNotMatch(result.lines.join(" "), /private|Older|Younger/);
+  assert.ok(
+    childSchedules([...rows, row], "2030-05", false, parties).reports.every(
+      (r) => r.days[0].overlap,
+    ),
+  );
 });

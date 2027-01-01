@@ -1,5 +1,5 @@
 "use client";
-import {ReportButtons} from "@/components/case/report-buttons";
+import {ReviewedReport} from "@/components/case/report-buttons";
 import {EventActions,type EventInfo} from "@/components/deadlines/event-actions";
 import {FamilyPanel,type FamilyFields} from "@/components/case/family-panel";
 import {ContactNotice} from "@/components/contact-safety";
@@ -84,6 +84,7 @@ export default function CaseWorkspace() {
   const id = params.id as string;
   const { firm } = useFirm();
 
+  const [draft,setDraft]=useState<{id:string;clauses:Record<string,string>}|null>(null)
   const [c, setC] = useState<CaseData | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -215,7 +216,7 @@ export default function CaseWorkspace() {
       </div>
 
       <ContactNotice client={c.client}/>
-      {tab==="overview"&&c.caseType==="FAMILY"&&<FamilyPanel key={c.id+c.updatedAt} matter={c} docs={docs} users={users} owner={users.find(u=>u.id===c.hearingOwnerId)?.name} reload={async()=>{await loadCase();loadTasks()}}/>}
+      {c.caseType==="FAMILY"&&<div hidden={tab!=="overview"}><FamilyPanel recover={draft?.id===c.id?draft.clauses:undefined} remember={clauses=>setDraft(clauses?{id:c.id,clauses}:null)} key={c.id+c.updatedAt} matter={c} docs={docs} users={users} owner={users.find(u=>u.id===c.hearingOwnerId)?.name} reload={async()=>{await loadCase();loadTasks()}}/></div>}
       {/* ── OVERVIEW ── */}
       {tab === "overview" && (
         <div className="module-split asymmetric">
@@ -299,7 +300,7 @@ export default function CaseWorkspace() {
       )}
 
       {/* ── ACTIVITY ── */}
-      {tab === "activity" && <Card><H2>Activity</H2><ReportButtons caseId={id} title="Matter chronology" text={activity.map(a=>a.when?.slice(0,10)+" · "+a.text+("source" in a&&a.source?" · "+a.source:"")).join("\n")}/><ActivityFeed items={activity} /></Card>}
+      {tab === "activity" && <Card><H2>Activity</H2><ReviewedReport caseId={id} title="Matter chronology" safe={activity.filter(a=>a.text==="Case opened"||a.text.startsWith("Deadline · ")).map(a=>a.when?.slice(0,10)+" · "+(a.text==="Case opened"?a.text:"Deadline")).join("\n")} internal={activity.map(a=>a.when?.slice(0,10)+" · "+a.text+("source" in a&&a.source?" · "+a.source:"")).join("\n")}/><ActivityFeed items={activity} /></Card>}
 
       {/* ── DOCUMENTS ── */}
       {tab === "documents" && (

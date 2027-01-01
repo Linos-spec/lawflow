@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { syncTasks } from "@/lib/family-tasks";
 import { validZone } from "@/lib/event-time";
 import { z } from "zod";
@@ -13,6 +14,8 @@ import { runConflictCheck } from "@/lib/conflict-check";
 import { partyDecision } from "@/lib/matter-screen";
 import {
   reported,
+  reviewItems,
+  dateMismatch,
   planSchema,
   withOpponents,
   initialPlan,
@@ -20,6 +23,12 @@ import {
 import { entitledOr402 } from "@/lib/entitlement";
 
 const request = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("decline"),
+    id: z.string(),
+    reason: z.string().trim().min(8).max(500),
+    updatedAt: z.string().datetime(),
+  }),
   z.object({
     action: z.literal("assign"),
     index: z.number().int().nonnegative(),
@@ -64,6 +73,7 @@ const request = z.discriminatedUnion("action", [
           "OTHER",
         ])
         .default("COURT_APPEARANCE"),
+      correction: z.string().trim().max(300).optional(),
       link: z.string().optional(),
       distinct: z.boolean().optional(),
       remind: z.string().date().optional(),
@@ -102,14 +112,38 @@ export async function POST(
       where: { id: caseId, firmId, caseType: "FAMILY" },
     });
     if (!record) return errorResponse("Family matter not found", 404);
+    if (input.action === "decline") {
+      if (!can(ctx.role, "conflict.review")) return forbiddenResponse();
+      const removed = await tx.partyChange.deleteMany({
+        where: { caseId, firmId, id: input.id },
+      });
+      if (!removed.count) return errorResponse("Already resolved.", 409);
+      await tx.auditLog.create({
+        data: {
+          firmId,
+          userId,
+          actorName: ctx.role,
+          action: "family.party.declined",
+          entity: "Case",
+          entityId: caseId,
+          details: input.id + " · " + input.reason,
+        },
+      });
+      return successResponse({ saved: true });
+    }
     const hearing = input.action !== "save";
     if (hearing && (!record.hearingReview || record.hearingDeadlineId))
       return errorResponse("This date has already been reviewed.", 409);
-    const events = reported(record.hearingReview);
-    const index = input.action === "save" ? 0 : input.index;
-    const ownersByEvent = events.map(
-      (_, i) => record.hearingOwners[i] || record.hearingOwnerId || userId,
+    if (record.updatedAt.getTime() !== Date.parse(input.updatedAt))
+      return errorResponse("Matter changed. Reload and review again.", 409);
+    const items = reviewItems(
+      record.hearingReview,
+      record.hearingOwners,
+      record.hearingOwnerId || userId,
     );
+    const events = items.map((v) => v.source);
+    const index = input.action === "save" ? 0 : input.index;
+    const ownersByEvent = items.map((v) => v.owner);
     const eventOwner = ownersByEvent[index];
     const source = events[index];
     if (hearing && !source) return errorResponse("Select an open event.", 409);
@@ -130,6 +164,7 @@ export async function POST(
       events.splice(index, 1, ...replacements);
       ownersByEvent.splice(index, 1, ...replacements.map(() => eventOwner));
     }
+    let resolved: string | undefined;
     let decision: string | null = null;
     const priorPlan = planSchema.safeParse(record.familyPlan);
     const previous = withOpponents(
@@ -138,6 +173,18 @@ export async function POST(
     );
     if (input.action === "save") {
       const parties = input.plan.parties;
+      const ids = parties
+        .filter((p) => p.role === "Child" && p.childId)
+        .map((p) => p.childId);
+      if (
+        ids.length !== new Set(ids).size ||
+        input.plan.records?.some((r) => r.childId && !ids.includes(r.childId))
+      )
+        return errorResponse(
+          "Reassign the child's schedule before removing or changing this person.",
+          400,
+        );
+      input.plan.handoffHistory = previous.handoffHistory;
       if (JSON.stringify(parties) !== JSON.stringify(previous.parties)) {
         const changed = parties.filter(
           (p) =>
@@ -176,7 +223,35 @@ export async function POST(
           can(ctx.role, "conflict.review"),
           input.review,
         );
-        if (!result.decision) return result.blocked;
+        const baseline = createHash("sha256")
+          .update(JSON.stringify([previous.parties, parties]))
+          .digest("hex");
+        if (!result.decision) {
+          const queued = await tx.partyChange.upsert({
+            where: { caseId_baseline: { caseId, baseline } },
+            create: {
+              caseId,
+              firmId,
+              requestedBy: userId,
+              baseline,
+              proposed: parties,
+            },
+            update: {},
+          });
+          await tx.auditLog.create({
+            data: {
+              firmId,
+              userId,
+              actorName: ctx.role,
+              action: "family.party.held",
+              entity: "Case",
+              entityId: caseId,
+              details: queued.id,
+            },
+          });
+          return result.blocked;
+        }
+        resolved = baseline;
         decision = result.decision;
       }
       input.plan.handoffBy = previous.handoffBy;
@@ -255,6 +330,14 @@ export async function POST(
       }
     }
     if (input.action === "confirm") {
+      if (
+        dateMismatch(source, input.date) &&
+        (!input.correction || input.correction.length < 8)
+      )
+        return errorResponse(
+          "The reported date differs. Explain the correction before continuing.",
+          409,
+        );
       if (!input.reconciled)
         return errorResponse(
           "Check each reported date against the notice first.",
@@ -286,6 +369,15 @@ export async function POST(
           },
         },
       });
+      const target = same.find((d) => d.id === input.link);
+      if (
+        target?.eventTime &&
+        (target.eventTime !== input.time || target.eventZone !== input.zone)
+      )
+        return errorResponse(
+          "Existing time or zone differs. Review the existing hearing before linking.",
+          409,
+        );
       if (input.link && !same.some((d) => d.id === input.link))
         return errorResponse("Choose a current event on this date.", 409);
       if (!input.link && same.length && !input.distinct)
@@ -330,6 +422,7 @@ export async function POST(
         input.judge && "Judge " + input.judge,
         input.source && "Notice " + input.source,
         "Reported · " + source,
+        input.correction && "Correction · " + input.correction,
       ]
         .filter(Boolean)
         .join(" · ");
@@ -367,7 +460,18 @@ export async function POST(
               priority: "HIGH",
             },
           });
-      if (input.remind)
+      if (
+        input.remind &&
+        !(await tx.task.count({
+          where: {
+            firmId,
+            caseId,
+            reminderFor: event.id,
+            dueDate: new Date(input.remind),
+            status: { not: "CANCELLED" },
+          },
+        }))
+      )
         await tx.task.create({
           data: {
             firmId,
@@ -396,6 +500,10 @@ export async function POST(
         record.responsibleAttorneyId,
       );
     }
+    if (resolved)
+      await tx.partyChange.deleteMany({
+        where: { caseId, firmId, baseline: resolved },
+      });
     if (decision)
       await tx.auditLog.create({
         data: {
@@ -422,7 +530,9 @@ export async function POST(
           input.action === "dismiss"
             ? source + " · " + input.reason
             : hearing
-              ? source
+              ? input.action === "confirm" && input.correction
+                ? source + " · " + input.date + " · " + input.correction
+                : source
               : undefined,
       },
     });

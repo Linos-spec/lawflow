@@ -91,6 +91,7 @@ export function ledger(rows: Entry[], from: string, asOf: string) {
     ...allocations,
   ];
   return {
+    sharedLines: lines.slice(0, lines.length - allocations.length - 1),
     balance,
     overdue,
     future,
@@ -173,4 +174,34 @@ export function parenting(rows: Entry[], month: string, priority: boolean) {
         .map((d) => [d.day, d.label, d.warning].filter(Boolean).join(" · ")),
     ],
   };
+}
+
+export function childSchedules(
+  rows: Entry[],
+  month: string,
+  priority: boolean,
+  people: Plan["parties"],
+  privateCopy = false,
+) {
+  const children = people.filter((p) => p.role === "Child");
+  const groups = children.length ? children : [null];
+  const reports = groups.map((child, i) => {
+    const label = child
+      ? privateCopy
+        ? child.name
+        : "Child " + (i + 1)
+      : "All children";
+    const filtered = rows.filter(
+      (r) => !r.childId || r.childId === child?.childId,
+    );
+    const result = parenting(
+      privateCopy
+        ? filtered
+        : filtered.map((r) => ({ ...r, title: r.kind, details: "" })),
+      month,
+      priority,
+    );
+    return { ...result, label };
+  });
+  return { reports, lines: reports.flatMap((r) => [r.label, ...r.lines]) };
 }

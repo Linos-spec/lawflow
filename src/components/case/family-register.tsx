@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { ReportButtons } from "./report-buttons";
+import { ReviewedReport } from "./report-buttons";
 import {
   financial,
   schedules,
   ledger,
-  parenting,
+  childSchedules,
   money,
   type Entry,
 } from "@/lib/family-reports";
@@ -39,21 +39,30 @@ function draft(
   extra: string[],
   from: string,
   asOf: string,
+  client: string,
+  internal: boolean,
 ) {
   const lines = [
     title + " — confidential working draft",
     "For lawyer review. Verify all details before use.",
     plan.jurisdiction || "[Jurisdiction and court]",
     "",
-    ...plan.parties.map(
-      (p) => p.role + " · " + p.name + " · " + (p.relationship || ""),
-    ),
+    "Represented client · " + (client || "[Confirm client before sharing]"),
+    ...plan.parties
+      .filter((p) => internal || p.role === "Opposing party")
+      .map(
+        (p) =>
+          p.role +
+          " · " +
+          p.name +
+          (internal ? " · " + (p.relationship || "") : ""),
+      ),
     ...templates[title].map(
       (h) => "\n" + h + "\n[Enter proposed terms or verified information]",
     ),
-    "\nWorking notes",
+    internal ? "\nWorking notes" : "\nReviewed period and schedule",
   ];
-  for (const r of plan.records || []) {
+  for (const r of internal ? plan.records || [] : []) {
     if (
       title === "Financial statement" &&
       (!financial.includes(r.kind) || r.date < from || r.date > asOf)
@@ -79,22 +88,17 @@ function draft(
     "Signature ________________________   Date ____________",
   ].join("\n");
 }
-function download(title: string, text: string) {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(
-    new Blob([text], { type: "text/plain;charset=utf-8" }),
-  );
-  a.download = title + ".txt";
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-}
 export function FamilyRegister({
   plan,
   caseId,
+  client,
+  dirty,
   change,
 }: {
   plan: Plan;
   caseId: string;
+  client: string;
+  dirty: boolean;
   change: (p: Plan) => void;
 }) {
   const rows = plan.records ?? [];
@@ -105,17 +109,27 @@ export function FamilyRegister({
   const [template, selectTemplate] =
     useState<keyof typeof templates>("Parenting plan");
   const account = ledger(rows, from, through);
-  const schedule = parenting(rows, month, !!plan.holidayPriority);
-  const report = (t: keyof typeof templates) =>
+  const [focus, selectChild] = useState(0);
+  const schedulesFor = (internal: boolean) =>
+    childSchedules(rows, month, !!plan.holidayPriority, plan.parties, internal);
+  const all = schedulesFor(true);
+  const schedule = all.reports[focus] || all.reports[0];
+  const report = (t: keyof typeof templates, internal: boolean) =>
     draft(
       t,
       plan,
       [
-        ...(t !== "Parenting plan" ? account.lines : []),
-        ...(t !== "Financial statement" ? schedule.lines : []),
+        ...(t !== "Parenting plan"
+          ? internal
+            ? account.lines
+            : account.sharedLines
+          : []),
+        ...(t !== "Financial statement" ? schedulesFor(internal).lines : []),
       ],
       from,
       through,
+      client,
+      internal,
     );
   return (
     <section className="border-t pt-4 space-y-3">
@@ -186,6 +200,7 @@ export function FamilyRegister({
                 onChange={(e) =>
                   patch({
                     kind: e.target.value as Entry["kind"],
+                    childId: undefined,
                     repeat: "Once",
                     amount: "",
                     until: "",
@@ -232,6 +247,38 @@ export function FamilyRegister({
             )}
             {schedules.includes(r.kind) && (
               <>
+                <label>
+                  Applies to
+                  <select
+                    className="lf-input"
+                    value={r.childId || ""}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      if (!value.startsWith("add"))
+                        return patch({ childId: value || undefined });
+                      const childId = crypto.randomUUID();
+                      change({
+                        ...plan,
+                        parties: plan.parties.map((p, j) =>
+                          value === "add" + j ? { ...p, childId } : p,
+                        ),
+                        records: rows.map((v, j) =>
+                          j === i ? { ...v, childId } : v,
+                        ),
+                      });
+                    }}
+                  >
+                    <option value="">All children</option>
+                    {plan.parties.map(
+                      (p, j) =>
+                        p.role === "Child" && (
+                          <option key={j} value={p.childId || "add" + j}>
+                            {p.name}
+                          </option>
+                        ),
+                    )}
+                  </select>
+                </label>
                 <label>
                   Frequency
                   <select
@@ -379,6 +426,22 @@ export function FamilyRegister({
         Shares use explicitly assigned nights only. Enter one overnight parent
         per date. Exclude a date and add a one-time entry to replace it.
       </p>
+      {all.reports.length > 1 && (
+        <label>
+          Calendar child
+          <select
+            className="lf-input"
+            value={all.reports.indexOf(schedule)}
+            onChange={(e) => selectChild(Number(e.target.value))}
+          >
+            {all.reports.map((r, i) => (
+              <option value={i} key={i}>
+                Child {i + 1} · {r.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {schedule.summary.map((line) => (
         <p key={line}>{line}</p>
       ))}
@@ -415,10 +478,11 @@ export function FamilyRegister({
             {d.day} · {d.label} <strong>{d.warning}</strong>
           </p>
         ))}
-      <ReportButtons
+      <ReviewedReport
         caseId={caseId}
         title="Parenting schedule"
-        text={schedule.lines.join("\n")}
+        safe={schedulesFor(false).lines.join("\n")}
+        internal={all.lines.join("\n")}
       />
       <h3 className="font-semibold">Confidential working drafts</h3>
       <p>
@@ -460,25 +524,15 @@ export function FamilyRegister({
           }
         />
       </label>
-      <details>
-        <summary>Review draft contents</summary>
-        <pre className="whitespace-pre-wrap break-words">
-          {report(template)}
-        </pre>
-      </details>
-      <ReportButtons caseId={caseId} title={template} text={report(template)} />
-      <p>Text downloads</p>
-      <div className="flex flex-wrap gap-2">
-        {(Object.keys(templates) as (keyof typeof templates)[]).map((t) => (
-          <button
-            key={t}
-            className="lf-btn lf-btn-outline"
-            onClick={() => download(t, report(t))}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
+      {dirty && <strong>Preview includes unsaved checklist changes.</strong>}
+      <ReviewedReport
+        key={template}
+        caseId={caseId}
+        title={template}
+        plain
+        safe={report(template, false)}
+        internal={report(template, true)}
+      />
     </section>
   );
 }

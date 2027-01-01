@@ -1,3 +1,5 @@
+import {createHash} from "node:crypto";
+import {planSchema,withOpponents,initialPlan} from "@/lib/family-plan";
 import { validFirmLinks } from "@/lib/firm-links";
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -90,5 +92,12 @@ export async function GET(
   }
 
   const {firm,portalPinHash,portalToken,...result}=caseRecord
-  return successResponse({...result,firmName:firm.name,portalActive:!!(firm.portalEnabled&&result.portalEnabled&&portalToken&&(!result.portalExpiresAt||result.portalExpiresAt>new Date())),hasPortalPin:!!portalPinHash});
+  const parsed=planSchema.safeParse(result.familyPlan)
+ const before=withOpponents(parsed.success?parsed.data:initialPlan(result.matterSubtype),result.opposingParties)
+ const pendingChanges=can(ctx.role,"conflict.review")&&result.caseType==="FAMILY"?(await prisma.partyChange.findMany({where:{firmId:ctx.firmId,caseId},orderBy:{createdAt:"asc"}})).map(q=>{
+ const proposed=planSchema.shape.parties.parse(q.proposed)
+ const stale=createHash("sha256").update(JSON.stringify([before.parties,proposed])).digest("hex")!==q.baseline
+ return {id:q.id,createdAt:q.createdAt,requestedBy:q.requestedBy,proposed,stale}
+ }):[]
+  return successResponse({...result,pendingChanges,firmName:firm.name,portalActive:!!(firm.portalEnabled&&result.portalEnabled&&portalToken&&(!result.portalExpiresAt||result.portalExpiresAt>new Date())),hasPortalPin:!!portalPinHash});
 }

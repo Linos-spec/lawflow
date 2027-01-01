@@ -370,7 +370,8 @@ test("Firm workflows from intake to payment and invoice email", async ({
     });
     const recipient = "client@example.invalid";
     const client = await call("clients", "POST", {
-      name: "Sample <Client>", permitEmail:true,
+      name: "Sample <Client>",
+      permitEmail: true,
       email: recipient,
     });
     await call("clients/" + client.id, "PUT", {
@@ -483,6 +484,26 @@ test("Firm workflows from intake to payment and invoice email", async ({
       expect(
         await (
           await request.get(path, { headers: { "x-portal-pin": "4582" } })
+        ).text(),
+      ).toContain("Test reply");
+      await call(c + "/portal", "DELETE");
+      await call(c + "/portal", "POST", {}, 400);
+      const replacement = await call(
+        c + "/portal",
+        "POST",
+        { pin: "6328" },
+        200,
+      );
+      expect(replacement.portalUrl).not.toBe(portalUrl);
+      const renewed =
+        "/api/public/portal/" +
+        new URL(replacement.portalUrl).pathname.split("/").pop();
+      expect((await (await request.get(renewed)).json()).data.requiresPin).toBe(
+        true,
+      );
+      expect(
+        await (
+          await request.get(renewed, { headers: { "x-portal-pin": "6328" } })
         ).text(),
       ).toContain("Test reply");
       await call(c + "/portal", "DELETE");
