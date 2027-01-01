@@ -20,7 +20,7 @@ import { CalendarSubscribe } from "@/components/deadlines/calendar-subscribe";
 interface DeadlineRecord {
   id: string;
   title: string;
-  dueDate: string;
+  eventTime?:string;eventZone?:string;eventLocation?:string;eventJudge?:string;eventSource?:string;dueDate: string;
   deadlineType: string;
   status: string;
   priority: string;
@@ -198,7 +198,7 @@ export default function DeadlinesPage() {
                         }
                       />
                       <div className="min-w-0 grow">
-                        <p>{d.title}</p>
+                        <p>{d.title}</p><p className="text-xs break-words">{[d.eventLocation,d.eventJudge,d.eventSource].filter(Boolean).join(" · ")}</p>
                         <small>
                           {d.case.caseNumber} · {d.case.title}
                         </small>
@@ -210,7 +210,7 @@ export default function DeadlinesPage() {
                         {PRIORITY_LABELS[d.priority] || d.priority}
                       </span>
                       <div className="agenda-date">
-                        <b>{formatDate(d.dueDate)}</b>
+                        <b>{formatDate(d.dueDate)}</b>{d.eventTime&&<p>{d.eventTime} {d.eventZone}</p>}
                         <small
                           style={{
                             color: late ? "var(--danger)" : "var(--muted)",

@@ -32,10 +32,12 @@ export default function NewDeadlinePage() {
   const [saving, setSaving] = useState(false);
   const [cases, setCases] = useState<CaseOption[]>([]);
   const [loadingCases, setLoadingCases] = useState(true);
+  const [distinct,setDistinct]=useState(false);
+  const [duplicate,warn]=useState(false);
   const [form, setForm] = useState({
     title: "",
     caseId: "",
-    dueDate: "",
+    eventTime:"",eventZone:"",eventLocation:"",eventJudge:"",eventSource:"",dueDate: "",
     deadlineType: "FILING",
     priority: "MEDIUM",
     description: "",
@@ -90,12 +92,13 @@ export default function NewDeadlinePage() {
         body: JSON.stringify({
           title: form.title,
           caseId: form.caseId,
-          dueDate: new Date(form.dueDate).toISOString(),
+          eventTime:form.eventTime||undefined,eventZone:form.eventZone||undefined,eventLocation:form.eventLocation||undefined,eventJudge:form.eventJudge||undefined,eventSource:form.eventSource||undefined,distinct,dueDate: new Date(form.dueDate).toISOString(),
           deadlineType: form.deadlineType,
           priority: form.priority,
           description: form.description || undefined,
         }),
       });
+      if(res.status===409)warn(true);
       if (!res.ok) {
         const err = await res.json().catch(() => null);
         throw new Error(err?.error || "Failed to create deadline");
@@ -128,6 +131,7 @@ export default function NewDeadlinePage() {
       </div>
 
       <form onSubmit={handleSubmit} className="lf-card max-w-2xl space-y-5">
+        {duplicate&&<label><input type="checkbox" checked={distinct} onChange={e=>setDistinct(e.target.checked)}/> I checked this date. This is a separate event.</label>}
         <div>
           <label className="lf-label">Title *</label>
           <input
@@ -178,6 +182,7 @@ export default function NewDeadlinePage() {
           />
         </div>
 
+        <div className="grid gap-2 sm:grid-cols-2">{(["eventTime","eventZone","eventLocation","eventJudge","eventSource"] as const).map((field,i)=><label key={field}>{["Local time","Time zone (e.g. America/Toronto)","Courtroom or meeting link","Judge","Source notice"][i]}<input className="lf-input" type={i===0?"time":"text"} value={form[field]} onChange={e=>update(field,e.target.value)}/></label>)}</div>
         <div className="grid sm:grid-cols-2 gap-4">
           <div>
             <label className="lf-label">Deadline Type</label>

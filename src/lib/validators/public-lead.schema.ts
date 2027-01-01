@@ -3,6 +3,7 @@ import { z } from "zod";
 import { PRACTICE_AREA_KEYS } from "@/lib/practice-areas/catalog";
 
 export const publicLeadSchema = z.object({
+  aliases:z.array(z.string().trim().min(1).max(150)).max(25).optional(),
   publicId: z.string().min(1, "Missing intake link id"),
   contactSafety:safetySchema.optional(),
   name: z.string().min(1, "Your name is required"),

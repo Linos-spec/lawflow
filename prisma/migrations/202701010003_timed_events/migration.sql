@@ -1,0 +1,1 @@
+ALTER TABLE "Deadline" ADD COLUMN "eventTime" TEXT, ADD COLUMN "eventZone" TEXT, ADD COLUMN "eventLocation" TEXT, ADD COLUMN "eventJudge" TEXT, ADD COLUMN "eventSource" TEXT, ADD COLUMN "eventOwnerId" TEXT;

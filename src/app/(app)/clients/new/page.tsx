@@ -11,6 +11,7 @@ import { toast } from "sonner";
 export default function NewClientPage() {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
+  const [aliases,setAliases]=useState("");
   const [contact,setContact]=useState(cautious);
   const [form, setForm] = useState({
     name: "",
@@ -36,7 +37,7 @@ export default function NewClientPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...contact, preferredContactMethod:contact.preferredContactMethod||undefined,
+          aliases:aliases.split(",").map(n=>n.trim()).filter(Boolean),...contact, preferredContactMethod:contact.preferredContactMethod||undefined,
           name: form.name,
           email: form.email || undefined,
           phone: form.phone || undefined,
@@ -137,7 +138,7 @@ export default function NewClientPage() {
         </div>
 
         <div>
-          <ContactFields value={contact} onChange={setContact}/>
+          <label className="block">Former names and aliases (comma-separated)<input className="lf-input" value={aliases} onChange={e=>setAliases(e.target.value)}/></label><ContactFields value={contact} onChange={setContact}/>
           <label className="lf-label">Notes</label>
           <textarea
             className="lf-input"

@@ -84,25 +84,33 @@ export default function NewCaseWizard() {
 
   const effectiveClientName = form.clientMode === "existing" ? form.clientName : form.newClientName;
 
+  const [screen,showScreen]=useState<{version:string;canReview:boolean;status:string;matches:{reason:string}[];key:string}|null>(null)
+  const [decision,decide]=useState("")
+  const [note,setNote]=useState("")
+  const [former,setFormer]=useState("");
+  const aliases=form.clientMode==="new"?former.split(",").map(v=>v.trim()).filter(Boolean):[];
   const [opponents,setOpponents]=useState("");
   const opposingParties=opponents.split(",").map(s=>s.trim()).filter(Boolean);
+  const key=JSON.stringify([form.clientMode,form.clientId,effectiveClientName,opponents,aliases])
+  const current=screen?.key===key?screen:null
+  const ready=current&&(current.status==="CLEAR"||(current.canReview&&decision&&note.trim().length>=8))
   const runConflict = async () => {
     if (!effectiveClientName.trim()) { toast.error("Enter or pick a client first"); return; }
     setChecking(true);
     try {
       const res = await fetch("/api/v1/conflicts/check", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: effectiveClientName,adverseParties:opposingParties }),
+        body: JSON.stringify({ clientId:form.clientMode==="existing"?form.clientId:undefined,name: effectiveClientName,aliases,adverseParties:opposingParties }),
       });
       const j = await res.json();
-      if (j.success) set("conflict", { status: j.data.status, matchCount: j.data.matchCount });
+      if(j.success){showScreen({...j.data,key});decide("");setNote("");set("conflict",{status:j.data.status,matchCount:j.data.matchCount})}
       else toast.error("Conflict check failed");
     } catch { toast.error("Conflict check failed"); }
     finally { setChecking(false); }
   };
 
   const canProceed = (): boolean => {
-    if (step === 0) return form.clientMode === "existing" ? !!form.clientId : !!form.newClientName.trim();
+    if (step === 0) return !!ready && (form.clientMode === "existing" ? !!form.clientId : !!form.newClientName.trim());
     if (step === 1) return !!form.title.trim();
     return true;
   };
@@ -111,7 +119,7 @@ export default function NewCaseWizard() {
     if (form.clientMode === "existing") return form.clientId || null;
     const res = await fetch("/api/v1/clients", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: form.newClientName, clientType: form.newClientType }),
+      body: JSON.stringify({ name: form.newClientName,aliases, clientType: form.newClientType }),
     });
     const j = await res.json();
     if (!res.ok || !j.success) { toast.error(j.error || "Could not create client"); return null; }
@@ -119,13 +127,14 @@ export default function NewCaseWizard() {
   };
 
   const submit = async (withDocuments: boolean) => {
+    if(!ready){setStep(0);toast.error("Complete the conflict check first");return}
     if (!form.title.trim()) { toast.error("Matter title is required"); setStep(1); return; }
     setBusy(true);
     try {
       const clientId = await ensureClient();
       if (!clientId) return;
       const payload: Record<string, unknown> = {
-        opposingParties, clientId, title: form.title, caseType: form.caseType, status: "OPEN",
+        review:{version:current?.version,decision,note},opposingParties, clientId, title: form.title, caseType: form.caseType, status: "OPEN",
         matterSubtype: form.matterSubtype || undefined, caseNumber: form.caseNumber || undefined,
         description: form.description || undefined, jurisdiction: form.jurisdiction || undefined,
         courtName: form.courtName || undefined, responsibleAttorneyId: form.responsibleAttorneyId || undefined,
@@ -140,19 +149,20 @@ export default function NewCaseWizard() {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
       });
       const j = await res.json();
-      if (!res.ok || !j.success) { track("case_create_failed", { reason: "api" }); toast.error(j.error || "Could not create the case"); return; }
+      if (!res.ok || !j.success) { if(res.status===409){setStep(0);showScreen(null);setForm(f=>({...f,clientMode:"existing",clientId,clientName:effectiveClientName}))} track("case_create_failed", { reason: "api" }); toast.error(j.error || "Could not create the case"); return; }
       const caseId = j.data.id;
       track("case_create_completed", { caseType: form.caseType, withDeadline: !!form.nextDeadlineDate });
 
       // Optional first deadline.
       if (form.nextDeadlineDate) {
-        await fetch("/api/v1/deadlines", {
+        const added=await fetch("/api/v1/deadlines", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             caseId, title: form.nextDeadlineTitle || "Next deadline",
             dueDate: new Date(form.nextDeadlineDate).toISOString(), deadlineType: "OTHER",
           }),
-        }).catch(() => {});
+        }).catch(() => null);
+        if(!added?.ok)toast.error("Case created. The first deadline needs to be entered on the case.");
       }
 
       localStorage.removeItem(DRAFT_KEY);
@@ -218,6 +228,8 @@ export default function NewCaseWizard() {
               </div>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+                <label>Former names and aliases (comma-separated)<input className="lf-input" value={former} onChange={e=>setFormer(e.target.value)}/></label>
+                <p>All outreach is blocked until you confirm safe channels in the client profile.</p>
                 <Field label="Client name"><input value={form.newClientName} onChange={(e) => { set("newClientName", e.target.value); set("conflict", null); }} placeholder="Full legal name or organization" style={inputStyle} /></Field>
                 <Field label="Client type">
                   <div style={{ display: "flex", gap: "0.5rem" }}>
@@ -240,8 +252,12 @@ export default function NewCaseWizard() {
                   {checking ? <Loader2 style={{ width: 15, height: 15, animation: "spin 1s linear infinite" }} /> : <ShieldQuestion style={{ width: 15, height: 15 }} />} Run check
                 </button>
               </div>
-              <Field label="Opposing parties (comma-separated)"><input style={inputStyle} value={opponents} onChange={e=>{setOpponents(e.target.value);set("conflict",null)}}/></Field>
-              {form.conflict && (
+              <Field label="Opposing parties (comma-separated)"><input aria-label="Opposing parties" style={inputStyle} value={opponents} onChange={e=>{setOpponents(e.target.value);set("conflict",null)}}/></Field>
+              {current&&current.matches.length>0&&<div className="space-y-2 text-sm">
+              {current.matches.map((m,i)=><p key={i}>{m.reason}</p>)}
+              {current.canReview?<><label>Review decision<select className="lf-input" value={decision} onChange={e=>decide(e.target.value)}><option value="">Keep on hold</option>{current.status!=="CONFLICT"&&<option value="CLEAR">Clear after review</option>}<option value="WAIVED">Document approved waiver</option></select></label>
+              <label>Reason for decision<textarea className="lf-input" value={note} maxLength={1500} onChange={e=>setNote(e.target.value)}/></label></>:<p>An administrator or partner must resolve these matches.</p>}</div>}
+              {current&&form.conflict && (
                 <div style={{ marginTop: "0.6rem", display: "flex", alignItems: "center", gap: 6, fontSize: "0.85rem", fontWeight: 600, color: form.conflict.status === "CLEAR" ? "var(--success)" : form.conflict.status === "PENDING" ? "var(--text-muted)" : "var(--danger)" }}>
                   {form.conflict.status === "CLEAR" ? <ShieldCheck style={{ width: 16, height: 16 }} /> : <ShieldAlert style={{ width: 16, height: 16 }} />}
                   {form.conflict.status === "CLEAR" ? "No conflicts found" : `${form.conflict.matchCount} potential match(es) — review before proceeding`}
@@ -372,7 +388,7 @@ export default function NewCaseWizard() {
           <button onClick={() => (step === 0 ? router.push("/cases") : setStep(step - 1))} className="lf-btn lf-btn-ghost" style={{ padding: "0.55rem 1rem" }}><ArrowLeft style={{ width: 15, height: 15 }} /> {step === 0 ? "Cancel" : "Back"}</button>
           <div style={{ display: "flex", gap: "0.5rem" }}>
             <button onClick={saveDraft} className="lf-btn lf-btn-outline" style={{ padding: "0.55rem 1rem" }}>Save draft</button>
-            <button onClick={() => canProceed() ? setStep(step + 1) : toast.error(step === 0 ? "Choose or add a client" : "Enter a matter title")} className="lf-btn lf-btn-gold" style={{ padding: "0.55rem 1.25rem" }}>Next <ArrowRight style={{ width: 15, height: 15 }} /></button>
+            <button onClick={() => canProceed() ? setStep(step + 1) : toast.error(step === 0 ? "Select a client, run the conflict check and resolve any matches" : "Enter a matter title")} className="lf-btn lf-btn-gold" style={{ padding: "0.55rem 1.25rem" }}>Next <ArrowRight style={{ width: 15, height: 15 }} /></button>
           </div>
         </div>
       )}

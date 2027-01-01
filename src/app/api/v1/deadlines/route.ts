@@ -1,3 +1,4 @@
+import { validZone } from "@/lib/event-time";
 import { dayBoundary } from "@/lib/workspace-date";
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -105,24 +106,60 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const validated = createDeadlineSchema.parse(body);
 
-    const matter = await prisma.case.findFirst({ where: { id: validated.caseId, firmId: ctx.firmId }, select: { id: true } });
-    if (!matter) return errorResponse("Matter not found", 404);
-    const deadline = await prisma.deadline.create({
-      data: {
-        title: validated.title,
-        dueDate: new Date(validated.dueDate),
-        caseId: validated.caseId,
-        deadlineType: validated.deadlineType,
-        priority: validated.priority,
-        description: validated.description || null,
-        notes: validated.notes || null,
-        firmId: ctx.firmId,
-      },
-      include: {
-        case: { select: { id: true, title: true, caseNumber: true } },
-      },
+    if (validated.eventTime && !validZone(validated.eventZone))
+      return errorResponse("Choose a valid time zone.", 400);
+    const matter = await prisma.case.findFirst({
+      where: { id: validated.caseId, firmId: ctx.firmId },
+      select: { id: true },
     });
-
+    if (!matter) return errorResponse("Matter not found", 404);
+    const firmId = ctx.firmId;
+    const deadline = await prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<
+        { caseType: string }[]
+      >`SELECT "caseType" FROM "Case" WHERE id = ${validated.caseId} AND "firmId" = ${firmId} FOR UPDATE`;
+      const start = new Date(validated.dueDate);
+      start.setUTCHours(0, 0, 0, 0);
+      if (
+        rows[0]?.caseType === "FAMILY" &&
+        body.distinct !== true &&
+        (await tx.deadline.count({
+          where: {
+            caseId: validated.caseId,
+            firmId,
+            status: { not: "CANCELLED" },
+            dueDate: { gte: start, lt: new Date(+start + 86400000) },
+          },
+        }))
+      )
+        return null;
+      return tx.deadline.create({
+        data: {
+          eventTime: validated.eventTime,
+          eventZone: validated.eventTime ? validated.eventZone : undefined,
+          eventLocation: validated.eventLocation,
+          eventJudge: validated.eventJudge,
+          eventSource: validated.eventSource,
+          eventOwnerId: ctx.userId,
+          title: validated.title,
+          dueDate: new Date(validated.dueDate),
+          caseId: validated.caseId,
+          deadlineType: validated.deadlineType,
+          priority: validated.priority,
+          description: validated.description || null,
+          notes: validated.notes || null,
+          firmId,
+        },
+        include: {
+          case: { select: { id: true, title: true, caseNumber: true } },
+        },
+      });
+    });
+    if (!deadline)
+      return errorResponse(
+        "An event exists that day. Confirm this is a separate event.",
+        409,
+      );
     await logAudit({
       firmId: ctx.firmId,
       userId: ctx.userId,

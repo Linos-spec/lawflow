@@ -14,6 +14,7 @@ const optNum = z.preprocess(
 );
 
 export const createClientSchema = z.object({
+  aliases:z.array(z.string().trim().min(1).max(150)).max(25).optional(),
   name: z.string().min(1, "Client name is required"),
   clientType: z.enum(["INDIVIDUAL", "BUSINESS_ENTITY", "GOVERNMENT", "NONPROFIT", "TRUST", "ESTATE"]).default("INDIVIDUAL"),
   status: z.enum(["PROSPECT", "ACTIVE", "INACTIVE", "FORMER", "DECLINED"]).optional(),
@@ -21,7 +22,7 @@ export const createClientSchema = z.object({
   // Identity (individual)
   legalName: optStr,
   preferredName: optStr,
-  aliases: z.array(z.string()).optional(),
+
   pronouns: optStr,
   dateOfBirth: optDate,
   placeOfBirth: optStr,

@@ -3,6 +3,7 @@ import { safetySchema } from "../contact-safety";
 import { z } from "zod";
 
 export const createLeadSchema = z.object({
+  aliases:z.array(z.string().trim().min(1).max(150)).max(25).optional(),
   preferredContactMethod:z.enum(["EMAIL","MOBILE_PHONE","WORK_PHONE","HOME_PHONE","MAIL","PORTAL"]).optional(),
   importantDates:z.string().max(500).optional(),
   referralSource:z.string().max(150).optional(),

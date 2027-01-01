@@ -23,17 +23,18 @@ import { toast } from "sonner";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
 interface CaseClient extends ContactInfo { id: string; name: string; email: string; phone: string | null; clientType: string; company: string | null; }
-interface CaseDeadline { id: string; title: string; dueDate: string; deadlineType: string; status: string; priority: string; }
+interface CaseDeadline { notes?:string|null; id: string; title: string; dueDate: string; deadlineType: string; status: string; priority: string; }
 interface BillingLineItem { id: string; description: string; quantity: number; rate: number; amount: number; }
 interface BillingRecord { id: string; invoiceNumber: string; totalAmount: number; paidAmount: number; paymentStatus: string; issueDate: string | null; dueDate: string | null; lineItems: BillingLineItem[]; }
 interface CaseData extends FamilyFields {
+  portalMessages?:{createdAt:string;sender:string}[];
   id: string; caseNumber: string; title: string; description: string | null; status: string; caseType: string; priority: string; notes: string | null; createdAt: string;
   openedDate: string | null; filingDate: string | null; statuteOfLimitations: string | null; jurisdiction: string | null; courtName: string | null;
   responsibleAttorneyId: string | null; assignedTeamIds: string[]; opposingParties: string[]; opposingCounsel: string | null;
   billingType: string | null; hourlyRate: number | null; flatFee: number | null; contingencyPct: number | null; retainerAmount: number | null; engagementLetterStatus: string | null; trustAccount: boolean;
   client: CaseClient; deadlines: CaseDeadline[]; billingRecords: BillingRecord[];
 }
-interface Doc { id: string; title: string; documentType: string; signatureStatus: string; updatedAt: string; }
+interface Doc { currentVersionId?:string|null; id: string; title: string; documentType: string; signatureStatus: string; updatedAt: string; }
 interface Task { id: string; title: string; status: string; dueDate: string | null; assignee: { id: string; name: string } | null; }
 interface FirmUser { id: string; name: string; role: string; }
 
@@ -160,11 +161,14 @@ export default function CaseWorkspace() {
 
   // Derived recent-activity feed from the data we have.
   const activity = [
+    ...(c.portalMessages||[]).map(msg=>({when:msg.createdAt,icon:FileText,text:"Portal message · "+msg.sender})),
+    ...(c.familyPlan?.records||[]).map(r=>({when:r.date,icon:CalendarClock,text:r.kind+" · "+r.title+" · "+r.details})),
+    ...tasks.filter(t=>t.dueDate).map(t=>({when:t.dueDate!,icon:CalendarClock,text:"Task · "+t.title})),
     ...docs.map((d) => ({ when: d.updatedAt, icon: FileText, text: `Document: ${d.title}` })),
     ...c.billingRecords.map((b) => ({ when: b.issueDate || b.dueDate, icon: DollarSign, text: `Invoice ${b.invoiceNumber} — ${formatCurrency(Number(b.totalAmount))}` })),
     ...c.deadlines.map((d) => ({ when: d.dueDate, icon: CalendarClock, text: `Deadline: ${d.title}` })),
     { when: c.createdAt, icon: Briefcase, text: "Case opened" },
-  ].filter((a) => a.when).sort((a, b) => +new Date(b.when!) - +new Date(a.when!)).slice(0, 15);
+  ].filter((a) => a.when).sort((a, b) => +new Date(b.when!) - +new Date(a.when!));
 
   return (
     <div>
@@ -208,7 +212,7 @@ export default function CaseWorkspace() {
       </div>
 
       <ContactNotice client={c.client}/>
-      {tab==="overview"&&c.caseType==="FAMILY"&&<FamilyPanel key={c.id+c.updatedAt} matter={c} owner={users.find(u=>u.id===c.hearingOwnerId)?.name} reload={loadCase}/>}
+      {tab==="overview"&&c.caseType==="FAMILY"&&<FamilyPanel key={c.id+c.updatedAt} matter={c} docs={docs} users={users} owner={users.find(u=>u.id===c.hearingOwnerId)?.name} reload={async()=>{await loadCase();loadTasks()}}/>}
       {/* ── OVERVIEW ── */}
       {tab === "overview" && (
         <div className="module-split asymmetric">
@@ -359,7 +363,7 @@ export default function CaseWorkspace() {
                   <div key={d.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0.6rem 0.75rem", borderRadius: 8, background: overdue ? "var(--danger-bg)" : "var(--bg-base)" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
                       {d.status === "COMPLETED" ? <Clock style={{ width: 16, height: 16, color: "var(--success)" }} /> : <AlertCircle style={{ width: 16, height: 16, color: overdue ? "var(--danger)" : "var(--gold)" }} />}
-                      <div><p style={{ fontSize: "0.87rem", fontWeight: 600, color: overdue ? "var(--danger)" : "var(--navy)" }}>{d.title}</p><p style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{formatStatusLabel(d.deadlineType)}</p></div>
+                      <div><p style={{ fontSize: "0.87rem", fontWeight: 600, color: overdue ? "var(--danger)" : "var(--navy)" }}>{d.title}</p><p style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{formatStatusLabel(d.deadlineType)}</p>{d.notes&&<p className="text-xs break-words">{d.notes}</p>}</div>
                     </div>
                     <span style={{ fontSize: "0.83rem", fontWeight: 600, color: overdue ? "var(--danger)" : "var(--text-secondary)" }}>{formatDate(d.dueDate)}</span>
                   </div>

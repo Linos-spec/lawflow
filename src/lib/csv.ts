@@ -56,6 +56,7 @@ export const IMPORT_FIELDS = [
   { key: "status", label: "Status", required: false },
   { key: "openDate", label: "Open date", required: false },
   { key: "description", label: "Description", required: false },
+  { key:"opposingParties", label:"Opposing parties",required:false },
   { key: "referenceNumber", label: "Reference number", required: false },
 ] as const;
 
@@ -63,8 +64,8 @@ export type ImportFieldKey = (typeof IMPORT_FIELDS)[number]["key"];
 
 /** A downloadable starter template with the expected headers + one example row. */
 export function buildTemplateCsv(): string {
-  const headers = ["Matter name", "Client name", "Matter type", "Status", "Open date", "Description", "Reference number"];
-  const example = ["Doe v. Roe", "Jane Doe", "Family", "Open", "2026-01-15", "Custody dispute", "MAT-1001"];
+  const headers = ["Matter name", "Client name", "Matter type", "Status", "Open date", "Description", "Reference number","Opposing parties"];
+  const example = ["Doe v. Roe", "Jane Doe", "Family", "Open", "2026-01-15", "Custody dispute", "MAT-1001","John Roe"];
   const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
   return headers.map(esc).join(",") + "\n" + example.map(esc).join(",") + "\n";
 }

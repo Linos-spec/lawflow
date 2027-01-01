@@ -41,6 +41,8 @@ export default function ConsultIntakePage() {
   const [language, setLanguage] = useState("en");
   const [referralSource, setReferralSource] = useState("");
   const [consultationPreference, setConsultationPreference] = useState("");
+  const [inbound,chooseInbound]=useState(false);
+  const [aliases,setAliases]=useState("");
   const [contact,setContact]=useState(cautious);
   const [importantDates,setDates]=useState("");
   const [consent, setConsent] = useState(false);
@@ -80,7 +82,7 @@ export default function ConsultIntakePage() {
   const progress = Math.round(((step + 1) / steps.length) * 100);
 
   const canAdvance = () => {
-    if (current === "contact") return name.trim().length > 0 && (email.trim() || phone.trim());
+    if (current === "contact") return name.trim().length > 0 && (inbound || email.trim() || phone.trim());
     if (current === "matter") return !!caseType;
     if (current === "branch") return true; // optional
     if (current === "details") return description.trim().length > 0;
@@ -107,13 +109,15 @@ export default function ConsultIntakePage() {
         body: JSON.stringify({
           publicId,
           name,
-          email,
-          phone,
+          email:inbound?"":email,
+          phone:inbound?"":phone,
+          aliases:aliases.split(",").map(n=>n.trim()).filter(Boolean),
           caseType: caseType || "OTHER",
           description,
           adverseParties,
           answers,
           ...(caseType==="FAMILY"?{importantDates,preferredContactMethod,contactSafety}:{}),
+          ...(inbound?{preferredContactMethod:"PORTAL",contactSafety:{...contactSafety,permitEmail:false,permitVoicemail:false,permitText:false,communicationRestrictions:("Client will initiate contact. "+contactSafety.communicationRestrictions).slice(0,500)}}:{}),
           intakeLanguage: language,
           referralSource,
           consultationPreference,
@@ -211,7 +215,7 @@ export default function ConsultIntakePage() {
             Thank you, {name.split(" ")[0]}!
           </h2>
           <p style={{ color: "var(--text-secondary)", marginTop: "0.5rem", fontSize: "0.9375rem", lineHeight: 1.6 }}>
-            Your information has been sent to {firmName}. Their team will review your matter and reach out to you shortly to discuss next steps.
+            Your information has been sent to {firmName}. {inbound||(caseType==="FAMILY"&&contact.preferredContactMethod==="PORTAL")?"Please contact the office yourself from a safe device or in person. Ask staff to verify your identity and arrange portal access. No direct contact will be made.":"The team will review your matter and contact preferences."}
           </p>
         </div>
       </Shell>
@@ -243,6 +247,8 @@ export default function ConsultIntakePage() {
                 <input className="lf-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Jane Doe" />
               </div>
               <div>
+                <label className="text-sm"><input type="checkbox" checked={inbound} onChange={e=>{chooseInbound(e.target.checked);setContact(cautious);setPhone("");setEmail("")}}/> I will contact the office myself. Do not call, text or email me.</label></div>
+              {!inbound&&<><div>
                 <label className="lf-label">Email</label>
                 <input className="lf-input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@email.com" />
               </div>
@@ -250,7 +256,7 @@ export default function ConsultIntakePage() {
                 <label className="lf-label">Phone</label>
                 <input className="lf-input" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(555) 123-4567" />
               </div>
-              <p style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>Provide at least an email or phone number.</p>
+              <p style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>Provide at least an email or phone number.</p></>}
             </div>
           </div>
         )}
@@ -285,7 +291,7 @@ export default function ConsultIntakePage() {
 
         {current === "branch" && branch && (
           <div>
-            {caseType==="FAMILY"&&<div className="space-y-4 mb-4"><label className="block text-sm">Upcoming hearing or important dates (optional)<input className="lf-input" maxLength={500} placeholder="Date, time, time zone and court if known" value={importantDates} onChange={e=>setDates(e.target.value)}/></label><ContactFields value={contact} onChange={setContact}/></div>}
+            {caseType==="FAMILY"&&<div className="space-y-4 mb-4"><label className="block text-sm">Upcoming hearing or important dates (one event per line)<textarea className="lf-input" maxLength={500} placeholder="Date, time, time zone and court if known" value={importantDates} onChange={e=>setDates(e.target.value)}/></label><label>Former names and aliases (comma-separated)<input className="lf-input" value={aliases} onChange={e=>setAliases(e.target.value)}/></label>{!inbound&&<ContactFields value={contact} onChange={setContact}/>}</div>}
             <p style={labelStyle}>{branch.question}</p>
             {branch.kind === "choice" && (
               <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
@@ -406,7 +412,7 @@ export default function ConsultIntakePage() {
               </div>
               <label style={{ display: "flex", gap: "0.6rem", alignItems: "flex-start", fontSize: "0.85rem", color: "var(--text-secondary)", lineHeight: 1.5 }}>
                 <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} style={{ marginTop: 3 }} />
-                <span>I consent to contact about my inquiry subject to my selected restrictions.</span>
+                <span>{inbound?"I understand I must contact the office myself.":"I consent to contact about my inquiry subject to my selected restrictions."}</span>
               </label>
               <p style={{ marginTop: "0.85rem", fontSize: "0.78rem", color: "var(--text-muted)", lineHeight: 1.5 }}>
                 Submitting this form does not create an attorney-client relationship, and nothing here is legal advice. The firm will decide whether it can represent you after reviewing your inquiry. Please do not send confidential or time-sensitive details until the firm confirms it can help.

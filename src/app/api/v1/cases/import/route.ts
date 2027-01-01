@@ -47,7 +47,9 @@ function parseDate(raw?: string): { value?: Date; warning?: string } {
   return { value: d };
 }
 
+import {matterScreen} from "@/lib/matter-screen";
 interface MappedRow {
+  opposingParties?:string;
   matterName?: string;
   clientName?: string;
   matterType?: string;
@@ -95,6 +97,9 @@ export async function POST(req: NextRequest) {
     }
 
     try {
+      const opposingParties=(r.opposingParties??"").split(/[;,]/).map(v=>v.trim()).filter(Boolean)
+      const check=await matterScreen(prisma,ctx.firmId,{name:clientName,opposingParties})
+      if(check.status!=="CLEAR"){skipped.push({row:rowNum,reason:"Name match. Use New case for conflict review."});continue}
       // Resolve or create the client (by name, within the firm).
       const cacheKey = clientName.toLowerCase();
       let clientId = clientCache.get(cacheKey);
@@ -128,7 +133,7 @@ export async function POST(req: NextRequest) {
         data: {
           firmId: ctx.firmId,
           clientId,
-          title: matterName,
+          title: matterName,opposingParties,
           caseType: (PRACTICE_AREA_KEYS as readonly string[]).includes(t.value) ? (t.value as (typeof PRACTICE_AREA_KEYS)[number]) : "CIVIL",
           status: s.value,
           description: (r.description || "").trim() || null,

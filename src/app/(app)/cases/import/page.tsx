@@ -82,7 +82,7 @@ export default function ImportCasesPage() {
         status: get("status"),
         openDate: get("openDate"),
         description: get("description"),
-        referenceNumber: get("referenceNumber"),
+        opposingParties:get("opposingParties"), referenceNumber: get("referenceNumber"),
       };
       const errors: string[] = [];
       if (!obj.matterName) errors.push("Matter name");

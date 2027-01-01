@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
       description: input.description || null,
       preferredContactMethod:input.preferredContactMethod, importantDates:input.importantDates, answers:input.familyMatter?{familyMatter:input.familyMatter}:undefined,
       referralSource:input.referralSource,
-      contactSafety:input.contactSafety,
+      aliases:input.aliases,contactSafety:input.contactSafety,
       adverseParties: input.adverseParties,
     });
 

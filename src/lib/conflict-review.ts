@@ -8,6 +8,7 @@ export async function currentScreen(db: Prisma.TransactionClient, lead: Lead) {
     {
       firmId,
       name: lead.name,
+      aliases: lead.aliases,
       adverseParties: lead.adverseParties,
       excludeLeadId: leadId,
     },

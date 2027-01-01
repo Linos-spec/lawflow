@@ -1,3 +1,4 @@
+import {calendarStart} from "@/lib/event-time"
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 
@@ -39,13 +40,13 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ tok
   ];
 
   for (const d of deadlines) {
-    const due = new Date(d.dueDate);
+
     const matter = d.case ? ` [${d.case.caseNumber}]` : "";
     lines.push(
       "BEGIN:VEVENT",
       `UID:deadline-${d.id}@linoscore`,
       `DTSTAMP:${stamp(now)}`,
-      `DTSTART;VALUE=DATE:${dateOnly(due)}`,
+      calendarStart(d),
       `SUMMARY:${icsEscape(d.title + matter)}`,
       `DESCRIPTION:${icsEscape([d.description || "", d.case ? `Matter: ${d.case.title}` : ""].filter(Boolean).join("\n"))}`,
       // A day-before reminder in the subscriber's calendar app.

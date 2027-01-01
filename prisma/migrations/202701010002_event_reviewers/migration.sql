@@ -1,0 +1,1 @@
+ALTER TABLE "Case" ADD COLUMN "hearingOwners" TEXT[] DEFAULT ARRAY[]::TEXT[];

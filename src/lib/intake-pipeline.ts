@@ -22,6 +22,7 @@ export async function createLeadFromIntake(input: {
   answers?: Record<string, unknown> | null;
   // Minimum intake profile
   clientType?: ClientType;
+  aliases?: string[];
   preferredName?: string | null;
   preferredContactMethod?: ContactMethod;
   addressOrJurisdiction?: string | null;
@@ -48,7 +49,7 @@ export async function createLeadFromIntake(input: {
       adverseParties,
       answers: (input.answers as object) ?? undefined,
       clientType: input.clientType || "INDIVIDUAL",
-      preferredName: input.preferredName || null,
+      aliases:input.aliases,preferredName: input.preferredName || null,
       contactSafety:input.contactSafety,
       preferredContactMethod: input.preferredContactMethod || null,
       addressOrJurisdiction: input.addressOrJurisdiction || null,
@@ -73,7 +74,7 @@ export async function createLeadFromIntake(input: {
     firmId: input.firmId,
     name: input.name,
     adverseParties,
-    excludeLeadId: lead.id,
+    aliases:lead.aliases,excludeLeadId: lead.id,
   });
 
   await prisma.conflictCheck.create({

@@ -1,6 +1,6 @@
 "use client";
 import {ContactFields} from "@/components/contact-safety";
-import {cautious} from "@/lib/contact-safety";
+import {unverified,cautious} from "@/lib/contact-safety";
 
 import { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
@@ -14,6 +14,7 @@ export default function EditClientPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [notFound, setNotFound] = useState(false);
+  const [aliases,setAliases]=useState("");
   const [contact,setContact]=useState(cautious);
   const [form, setForm] = useState({
     name: "",
@@ -37,7 +38,8 @@ export default function EditClientPage() {
         if (!active) return;
         if (!res.ok || !json?.success || !json.data) { setNotFound(true); return; }
         const c = json.data;
-        setContact({preferredContactMethod:c.preferredContactMethod||"",permitEmail:c.permitEmail,permitText:c.permitText,permitVoicemail:c.permitVoicemail,bestTimeToContact:c.bestTimeToContact||"",communicationRestrictions:c.communicationRestrictions||""});
+        if(unverified(c)){c.permitEmail=false;c.permitText=false;c.permitVoicemail=false}
+        setAliases((c.aliases||[]).join(", "));setContact({preferredContactMethod:c.preferredContactMethod||"",permitEmail:c.permitEmail,permitText:c.permitText,permitVoicemail:c.permitVoicemail,bestTimeToContact:c.bestTimeToContact||"",communicationRestrictions:c.communicationRestrictions||""});
         setForm({
           name: c.name || "",
           email: c.email || "",
@@ -63,7 +65,7 @@ export default function EditClientPage() {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...contact, preferredContactMethod:contact.preferredContactMethod||undefined,
+          aliases:aliases.split(",").map(n=>n.trim()).filter(Boolean),...contact, preferredContactMethod:contact.preferredContactMethod||undefined,
           name: form.name,
           email: form.email || undefined,
           phone: form.phone || undefined,
@@ -150,7 +152,7 @@ export default function EditClientPage() {
         </div>
 
         <div>
-          <ContactFields value={contact} onChange={setContact}/>
+          <label className="block">Former names and aliases (comma-separated)<input className="lf-input" value={aliases} onChange={e=>setAliases(e.target.value)}/></label><ContactFields value={contact} onChange={setContact}/>
           <label className="lf-label">Notes</label>
           <textarea className="lf-input" rows={3} placeholder="Any additional notes about the client..." value={form.notes} onChange={(e) => update("notes", e.target.value)} style={{ resize: "vertical" }} />
         </div>

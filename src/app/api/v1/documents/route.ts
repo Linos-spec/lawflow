@@ -12,7 +12,7 @@ export const runtime = "nodejs";
 // Fields safe/light for list views (excludes the heavy extractedText + bytes).
 const listSelect = {
   id: true, title: true, originalName: true, documentType: true, tags: true,
-  signatureStatus: true, aiSummary: true, caseId: true, clientId: true,
+  currentVersionId:true,signatureStatus: true, aiSummary: true, caseId: true, clientId: true,
   createdAt: true, updatedAt: true,
 } satisfies Prisma.DocumentSelect;
 

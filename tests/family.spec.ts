@@ -105,7 +105,10 @@ test("Family intake, safe contact, review, checklist and hearing confirmation", 
     await post("leads/" + id + "/convert", {}, 409);
     await page.getByLabel("Open a family matter").check();
     await button("Convert to client").click();
-    await db.firm.update({where:{id:firmId},data:{aiAutoCreateMatter:true}});
+    await db.firm.update({
+      where: { id: firmId },
+      data: { aiAutoCreateMatter: true },
+    });
     await expect(page.getByText(/Date awaiting review/)).toContainText(
       "Family Reviewer",
     );
@@ -172,9 +175,9 @@ test("Family intake, safe contact, review, checklist and hearing confirmation", 
     await expect(button("Email invoice")).toBeDisabled();
     await expect(page.getByText(/Email blocked/)).toBeVisible();
     await button("Use neutral subject").click();
-    await expect(page.getByRole("textbox", { name: "Email subject" })).toHaveValue(
-      "A message from our office",
-    );
+    await expect(
+      page.getByRole("textbox", { name: "Email subject" }),
+    ).toHaveValue("A message from our office");
     await page.goto("/clients/" + clientId);
     await expect(page.getByText("Shared inbox")).toBeVisible();
     const add = async (name: string, adverseParties: string[] = []) =>
@@ -213,7 +216,17 @@ test("Family intake, safe contact, review, checklist and hearing confirmation", 
     await button("Record decision").click();
     await expect(button("Convert to client")).toBeEnabled();
     expect((await get(other)).screening.last.reviewedBy).toBe(user.id);
+    const manualScreen = await post(
+      "conflicts/check",
+      {
+        name: "Alex Rivera",
+        clientId,
+        adverseParties: ["Jamie Sample", "Leslie Doe"],
+      },
+      200,
+    );
     const manual = await post("cases", {
+      review: { ...decision, version: manualScreen.version },
       clientId,
       caseType: "FAMILY",
       title: "New case",
@@ -247,6 +260,272 @@ test("Family intake, safe contact, review, checklist and hearing confirmation", 
       200,
     );
     await post(pending + "/convert", {});
+    const fresh = await post("clients", {
+      name: "Avery North",
+      aliases: ["Alexis Conrad"],
+    });
+    expect(fresh).toMatchObject({
+      permitEmail: false,
+      permitText: false,
+      permitVoicemail: false,
+    });
+    const updated = await api.put("/api/v1/clients/" + fresh.id, {
+      data: { email: "new@example.invalid" },
+    });
+    expect((await updated.json()).data.permitEmail).toBe(false);
+    for (const name of ["Jamie Sampl", "Alexis Conrad"]) {
+      expect((await post("conflicts/check", { name }, 200)).status).toBe(
+        "POTENTIAL",
+      );
+    }
+    const proposal = {
+      clientId: fresh.id,
+      caseType: "FAMILY",
+      title: "Manual case",
+      opposingParties: ["Alex Rivera"],
+    };
+    await post("cases", proposal, 409);
+    const detected = await post(
+      "conflicts/check",
+      {
+        name: fresh.name,
+        clientId: fresh.id,
+        adverseParties: proposal.opposingParties,
+      },
+      200,
+    );
+    expect(detected.status).toBe("CONFLICT");
+    await post(
+      "cases",
+      { ...proposal, review: { ...decision, version: detected.version } },
+      409,
+    );
+    await post(
+      "cases",
+      {
+        ...proposal,
+        opposingParties: ["Alex Rivera", "Jamie Sample"],
+        review: { ...decision, version: detected.version, decision: "WAIVED" },
+      },
+      409,
+    );
+    const batch = await post(
+      "cases/import",
+      {
+        rows: [
+          {
+            matterName: "Custody",
+            clientName: "Drew Cole",
+            opposingParties: "Alex Rivera",
+          },
+        ],
+      },
+      200,
+    );
+    expect(batch.counts.skipped).toBe(1);
+    const multi = await post("leads", {
+      name: "Sky Parker",
+      caseType: "FAMILY",
+      importantDates:
+        "Hearing May 18 at 9am, disclosure due May 8, trial June 4",
+    });
+    const second = (await post("leads/" + multi.lead.id + "/convert", {}))
+      .matter;
+    const route = "cases/" + second.id;
+    const existing = await post("deadlines", {
+      caseId: second.id,
+      title: "Parenting hearing",
+      dueDate: "2030-05-18",
+    });
+    const pendingReview = await get(route);
+    await post(
+      route + "/family",
+      {
+        action: "assign",
+        owner: "other-firm",
+        index: 2,
+        updatedAt: pendingReview.updatedAt,
+      },
+      400,
+    );
+    await post(
+      route + "/family",
+      {
+        action: "assign",
+        owner: user.id,
+        index: 2,
+        updatedAt: pendingReview.updatedAt,
+      },
+      200,
+    );
+    expect((await get(route)).hearingOwners).toEqual([
+      user.id,
+      user.id,
+      user.id,
+    ]);
+    const confirmation = {
+      action: "confirm",
+      date: "2030-05-18",
+      time: "09:00",
+      zone: "America/Toronto",
+      location: "Room 3",
+      remind: "2030-05-17",
+      title: "Parenting hearing",
+      updatedAt: (await get(route)).updatedAt,
+    };
+    await post(route + "/family", confirmation, 409);
+    await post(route + "/family", { ...confirmation, link: existing.id }, 200);
+    const after = await get(route);
+    expect(after.deadlines).toHaveLength(1);
+    const feed = await post("firm/calendar-feed", {}, 200);
+    const ics = await (await request.get(new URL(feed.url).pathname)).text();
+    expect(ics).toContain("DTSTART;TZID=America/Toronto:20300518T090000");
+    expect(ics).not.toContain("Room 3");
+    expect(after.deadlines[0].eventLocation).toBe("Room 3");
+    expect(after.deadlines[0].notes).toContain("09:00 America/Toronto");
+    expect(after.hearingReview).toBe("disclosure due May 8\ntrial June 4");
+    await post(
+      "deadlines",
+      { caseId: second.id, title: "Court hearing", dueDate: "2030-05-18" },
+      409,
+    );
+    await post(
+      route + "/family",
+      {
+        action: "dismiss",
+        reason: "Court withdrew the notice",
+        updatedAt: after.updatedAt,
+      },
+      200,
+    );
+    expect((await get(route)).hearingReview).toBe("trial June 4");
+    const upload = await api.post("/api/v1/documents", {
+      multipart: {
+        caseId,
+        clientId,
+        file: {
+          name: "parenting-plan.txt",
+          mimeType: "text/plain",
+          buffer: Buffer.from("Fictional parenting plan"),
+        },
+      },
+    });
+    expect(upload.ok()).toBeTruthy();
+    await page.goto("/cases/" + caseId);
+    await page.getByText(/People and documents/).click();
+    await page
+      .getByLabel("Safe portal handoff")
+      .selectOption("Access confirmed");
+    await expect(
+      page.getByLabel("Evidence file 4").locator("option"),
+    ).toHaveCount(2);
+    await page.getByLabel("Evidence file 4").selectOption({ index: 1 });
+    await page.getByLabel("Reviewer 4").selectOption(user.id);
+    await page.getByLabel("Follow-up date 4").fill("2030-04-01");
+    const entries = [
+      "Support due",
+      "Support paid",
+      "Court order",
+      "Parenting exchange",
+      "Asset",
+      "Holiday",
+    ];
+    for (const [i, kind] of entries.entries()) {
+      await button("Add family record").click();
+      const group = page.getByRole("group", {
+        name: "Record " + (i + 1),
+        exact: true,
+      });
+      await group.getByLabel("Record type").selectOption(kind);
+      await group.getByLabel("Record title").fill("Sample " + kind);
+      await group.locator('input[type="date"]').first().fill("2030-05-01");
+      if ([0, 1, 4].includes(i))
+        await group.getByLabel("Amount").fill(i === 1 ? "150" : "450");
+      if (i === 3)
+        await group.getByLabel("Frequency").selectOption("Every two weeks");
+    }
+    await expect(page.getByText("Support balance · 300.00")).toBeVisible();
+    await page.getByText(/Parenting schedule · first/).click();
+    await expect(
+      page.getByText(/2030-05-15 · Sample Parenting exchange/),
+    ).toBeVisible();
+    const download = page.waitForEvent("download");
+    await button("Financial statement").click();
+    expect((await download).suggestedFilename()).toBe(
+      "Financial statement.txt",
+    );
+    const write = page.waitForResponse((r) => r.url().endsWith("/family"));
+    await button("Save checklist").click();
+    expect((await write).ok()).toBeTruthy();
+    const snapshot = (await get(path)).familyPlan;
+    expect(snapshot.records).toHaveLength(6);
+    expect(snapshot.documents[3]).toMatchObject({
+      status: "Received",
+      reviewer: user.id,
+      due: "2030-04-01",
+      versionId: expect.any(String),
+    });
+    expect(snapshot.handoff).toBe("Access confirmed");
+    expect(
+      await db.task.count({
+        where: { caseId, firmId, stepKey: "family-followup", status: "TODO" },
+      }),
+    ).toBe(2);
+    await page.setViewportSize({ width: 1280, height: 960 });
+    page.setDefaultTimeout(8000);
+    await page.goto("/cases/new");
+    await button("New client").click();
+    await page.getByPlaceholder(/Full legal name/).fill("Robin Wood");
+    const opponent = page.getByLabel("Opposing parties", { exact: true });
+    await opponent.fill("Alex Rivera");
+    await button("Run check").click();
+    await expect(page.getByLabel("Review decision")).toBeVisible();
+    await button("Next").click();
+    await expect(opponent).toBeVisible();
+    await opponent.fill("Zara White");
+    await button("Run check").click();
+    await expect(
+      page.getByText("No conflicts found", { exact: true }),
+    ).toBeVisible();
+    await button("Next").click();
+    await page.getByPlaceholder(/Martinez v/).fill("Manual fictional matter");
+    for (let i = 0; i < 3; i++) await button("Next").click();
+    const created = page.waitForResponse(
+      (r) =>
+        r.url().endsWith("/api/v1/cases") && r.request().method() === "POST",
+    );
+    await button("Create case").click();
+    const opened = await created;
+    expect(opened.status()).toBe(201);
+    const openedId = (await opened.json()).data.id;
+    await page.waitForURL("**/cases/" + openedId);
+    expect((await get("cases/" + openedId)).client.permitEmail).toBe(false);
+    await page.goto("/consult/" + firm.publicId);
+    await page.getByPlaceholder("Jane Doe").fill("Safe Applicant");
+    await page.getByLabel(/I will contact the office/).check();
+    await next();
+    await button("Family Law").click();
+    await next();
+    await button("Child custody").click();
+    await next();
+    await page.getByPlaceholder(/Share as much/).fill("Fictional intake");
+    await next();
+    await next();
+    await page.getByRole("checkbox").check();
+    const receipt = page.waitForResponse((r) =>
+      r.url().endsWith("/api/public/leads"),
+    );
+    await button("Submit request").click();
+    const safeId = (await (await receipt).json()).data.leadId;
+    expect(await get("leads/" + safeId)).toMatchObject({
+      phone: null,
+      email: null,
+      preferredContactMethod: "PORTAL",
+      contactSafety: { permitEmail: false },
+    });
+    await expect(
+      page.getByText(/Please contact the office yourself/),
+    ).toBeVisible();
     expect(
       (
         await request.post("/api/v1/" + other + "/review", { data: decision })

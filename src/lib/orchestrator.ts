@@ -129,7 +129,7 @@ export async function orchestrateConversion(
           email: lead.email,
           phone: lead.phone,
           clientType: lead.clientType || "INDIVIDUAL",
-          preferredName:lead.preferredName,
+          aliases:lead.aliases,preferredName:lead.preferredName,
           preferredContactMethod:lead.preferredContactMethod,
           ...(safety.success?safety.data:family?{permitEmail:false,permitVoicemail:false,permitText:false}:{}),
           ...(portal?{permitEmail:false,permitText:false,permitVoicemail:false}:{}),

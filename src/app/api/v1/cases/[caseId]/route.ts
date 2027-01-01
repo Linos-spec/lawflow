@@ -24,6 +24,14 @@ export async function PATCH(
   catch { return errorResponse("Validation failed", 400); }
 
   if (!(await validFirmLinks(ctx.firmId, input))) return errorResponse("Select a client or team member from this firm.", 400);
+  if(input.clientId!==undefined||input.opposingParties!==undefined){
+    const record=await prisma.case.findFirstOrThrow({where:{id:caseId,firmId:ctx.firmId}});
+    if((input.clientId!==undefined&&input.clientId!==record.clientId)||(input.opposingParties&&JSON.stringify(input.opposingParties)!==JSON.stringify(record.opposingParties))){
+      const {matterScreen}=await import("@/lib/matter-screen");
+      const check=await matterScreen(prisma,ctx.firmId,{caseId,clientId:input.clientId??record.clientId,opposingParties:input.opposingParties??record.opposingParties});
+      if(check.status!=="CLEAR")return errorResponse("Party changes require a new conflict review through intake.",409)
+    }
+  }
   const updated = await prisma.case.update({ where: { id: caseId }, data: normalizeCaseInput(input) });
 
   // Audit assignment changes specifically (matters for malpractice accountability).
@@ -66,6 +74,7 @@ export async function GET(
   const caseRecord = await prisma.case.findFirst({
     where: { id: caseId, firmId: ctx.firmId },
     include: {
+      portalMessages:{select:{createdAt:true,sender:true},orderBy:{createdAt:"desc"}},
       client: true,
       deadlines: { orderBy: { dueDate: "asc" } },
       billingRecords: {

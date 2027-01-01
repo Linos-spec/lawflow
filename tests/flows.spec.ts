@@ -370,7 +370,7 @@ test("Firm workflows from intake to payment and invoice email", async ({
     });
     const recipient = "client@example.invalid";
     const client = await call("clients", "POST", {
-      name: "Sample <Client>",
+      name: "Sample <Client>", permitEmail:true,
       email: recipient,
     });
     await call("clients/" + client.id, "PUT", {

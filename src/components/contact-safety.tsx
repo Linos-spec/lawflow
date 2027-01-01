@@ -1,6 +1,7 @@
 import {
   cautious,
   emailBlocked,
+  unverified,
   type Safety,
   type ContactInfo,
 } from "@/lib/contact-safety";
@@ -105,6 +106,13 @@ export function ContactFields({
 }
 export function ContactNotice({ client: c }: { client: ContactInfo }) {
   const portal = c.preferredContactMethod === "PORTAL";
+  if (unverified(c))
+    return (
+      <aside className="lf-card p-3 mb-3 text-sm no-print">
+        Contact permissions need verification. Email blocked. Confirm safe
+        channels in the client profile before any outreach.
+      </aside>
+    );
   if (
     !c.preferredContactMethod &&
     !c.bestTimeToContact &&
@@ -167,14 +175,22 @@ export function FamilyIntake({
         </select>
       </label>
       <label className="block text-sm">
-        Upcoming hearing or important dates
-        <input
+        Upcoming hearing or important dates (one per line)
+        <textarea
           className="lf-input"
           maxLength={500}
           value={value.importantDates}
           onChange={(e) =>
             onChange({ ...value, importantDates: e.target.value })
           }
+        />
+      </label>
+      <label>
+        Former names and aliases (comma-separated)
+        <input
+          className="lf-input"
+          value={value.aliases}
+          onChange={(e) => onChange({ ...value, aliases: e.target.value })}
         />
       </label>
       <ContactFields
@@ -185,17 +201,23 @@ export function FamilyIntake({
   );
 }
 export const initialIntake = {
+  aliases: "",
   familyMatter: "Other",
   importantDates: "",
   contact: cautious,
 };
 export function intakeFields({
+  aliases,
   familyMatter,
   importantDates,
   contact,
 }: typeof initialIntake) {
   const { preferredContactMethod, ...contactSafety } = contact;
   return {
+    aliases: aliases
+      .split(",")
+      .map((n) => n.trim())
+      .filter(Boolean),
     familyMatter,
     importantDates,
     preferredContactMethod,

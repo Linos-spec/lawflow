@@ -26,8 +26,21 @@ export type ContactInfo = Partial<
   bestTimeToContact?: string | null;
   communicationRestrictions?: string | null;
 };
+// Old quick-create records defaulted all three permissions on with no preference.
+export function unverified(c: ContactInfo) {
+  return (
+    !c.preferredContactMethod &&
+    !!c.permitEmail &&
+    !!c.permitText &&
+    !!c.permitVoicemail
+  );
+}
 export function emailBlocked(c: ContactInfo) {
-  return c.preferredContactMethod === "PORTAL" || c.permitEmail === false;
+  return (
+    unverified(c) ||
+    c.preferredContactMethod === "PORTAL" ||
+    c.permitEmail !== true
+  );
 }
 export const contactSelect = {
   preferredContactMethod: true,
