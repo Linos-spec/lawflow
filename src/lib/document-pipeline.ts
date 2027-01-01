@@ -18,7 +18,10 @@ async function processAndApply(params: {
   allowAiTitle: boolean;
 }) {
   const extractedText = await extractText(params.buffer, params.mimeType);
-  const analysis = await organizeDocument({ originalName: params.originalName, extractedText });
+  const analysis = await organizeDocument({
+    originalName: params.originalName,
+    extractedText,
+  });
 
   const data: {
     extractedText: string | null;
@@ -38,7 +41,8 @@ async function processAndApply(params: {
     data.tags = analysis.tags;
     data.documentType = analysis.documentType as DocumentType;
     if (analysis.containsSignature) data.signatureStatus = "SIGNED";
-    if (params.allowAiTitle && analysis.suggestedTitle) data.title = analysis.suggestedTitle;
+    if (params.allowAiTitle && analysis.suggestedTitle)
+      data.title = analysis.suggestedTitle;
   }
 
   return prisma.document.update({ where: { id: params.documentId }, data });
@@ -54,7 +58,10 @@ export async function createDocument(input: {
   clientId?: string | null;
   uploadedBy?: string | null;
 }) {
-  const stored = await saveFile(input.buffer, `${input.firmId}/${Date.now()}-${input.fileName}`);
+  const stored = await saveFile(
+    input.buffer,
+    `${input.firmId}/${Date.now()}-${input.fileName}`,
+  );
 
   // Create the document + its first version in one go.
   const doc = await prisma.document.create({
@@ -97,6 +104,8 @@ export async function createDocument(input: {
   return updated;
 }
 
+import { planSchema } from "./family-plan";
+import { syncTasks } from "./family-tasks";
 export async function addDocumentVersion(input: {
   documentId: string;
   firmId: string;
@@ -112,24 +121,75 @@ export async function addDocumentVersion(input: {
   });
   const nextNumber = (last?.versionNumber || 0) + 1;
 
-  const stored = await saveFile(input.buffer, `${input.firmId}/${Date.now()}-${input.fileName}`);
+  const stored = await saveFile(
+    input.buffer,
+    `${input.firmId}/${Date.now()}-${input.fileName}`,
+  );
 
-  const version = await prisma.documentVersion.create({
-    data: {
-      documentId: input.documentId,
-      versionNumber: nextNumber,
-      fileName: input.fileName,
-      mimeType: input.mimeType,
-      size: input.buffer.length,
-      data: stored.data,
-      storageKey: stored.storageKey,
-      uploadedBy: input.uploadedBy || null,
-    },
-  });
+  const version = await prisma.$transaction(async (tx) => {
+    const file = await tx.document.findFirstOrThrow({
+      where: { id: input.documentId, firmId: input.firmId },
+    });
+    if (file.caseId)
+      await tx.$queryRaw`SELECT id FROM "Case" WHERE id=${file.caseId} AND "firmId"=${input.firmId} FOR UPDATE`;
+    const version = await tx.documentVersion.create({
+      data: {
+        documentId: input.documentId,
+        versionNumber: nextNumber,
+        fileName: input.fileName,
+        mimeType: input.mimeType,
+        size: input.buffer.length,
+        data: stored.data,
+        storageKey: stored.storageKey,
+        uploadedBy: input.uploadedBy || null,
+      },
+    });
 
-  await prisma.document.update({
-    where: { id: input.documentId },
-    data: { currentVersionId: version.id, originalName: input.fileName },
+    await tx.document.update({
+      where: { id: input.documentId },
+      data: { currentVersionId: version.id, originalName: input.fileName },
+    });
+    if (file.caseId) {
+      const matter = await tx.case.findFirst({
+        where: { id: file.caseId, firmId: input.firmId },
+      });
+      const parsed = planSchema.safeParse(matter?.familyPlan);
+      if (matter && parsed.success) {
+        const plan = parsed.data;
+        const affected = plan.documents.filter(
+          (d) => d.documentId === input.documentId,
+        );
+        if (affected.length) {
+          for (const d of affected) {
+            if (d.versionId)
+              d.reviewHistory = [
+                ...(d.reviewHistory || []),
+                {
+                  version: d.versionId,
+                  status: d.status,
+                  at: new Date().toISOString(),
+                },
+              ];
+            d.versionId = version.id;
+            d.status = "Received";
+            d.due = d.due || new Date().toISOString().slice(0, 10);
+          }
+          await tx.case.update({
+            where: { id: matter.id },
+            data: { familyPlan: plan },
+          });
+          await syncTasks(
+            tx,
+            plan,
+            input.firmId,
+            matter.id,
+            matter.responsibleAttorneyId,
+            matter.responsibleAttorneyId,
+          );
+        }
+      }
+    }
+    return version;
   });
 
   // Re-extract + re-organize on the new version (never auto-rename on re-upload).

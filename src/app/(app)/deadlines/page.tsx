@@ -183,7 +183,7 @@ export default function DeadlinesPage() {
                     priorityStyles[d.priority] || priorityStyles.MEDIUM;
                   return (
                     <Link
-                      href={`/cases/${d.case.id}`}
+                      href={`/cases/${d.case.id}#deadlines`}
                       key={d.id}
                       className="overview-row"
                     >

@@ -28,7 +28,7 @@ export function loadInvoiceForDelivery(
           invoiceEmailMessage: true,
         },
       },
-      client: { select: { ...contactSelect,updatedAt: true, email: true, name: true } },
+      client: { select: { ...contactSelect,id:true,updatedAt: true, email: true, name: true } },
       case: { select: { clientId: true } },
     },
   });

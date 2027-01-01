@@ -18,7 +18,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ tok
   const { token } = await params;
   const cleanToken = token.replace(/\.ics$/i, "");
 
-  const firm = await prisma.firm.findUnique({ where: { calendarToken: cleanToken }, select: { id: true, name: true } });
+  const firm = await prisma.firm.findUnique({ where: { calendarToken: cleanToken }, select: { id: true, name: true,privateCalendar:true } });
   if (!firm) return new Response("Calendar not found", { status: 404 });
 
   const deadlines = await prisma.deadline.findMany({
@@ -41,19 +41,21 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ tok
 
   for (const d of deadlines) {
 
+    const label=firm.privateCalendar?"Deadline":d.title;
     const matter = d.case ? ` [${d.case.caseNumber}]` : "";
     lines.push(
       "BEGIN:VEVENT",
       `UID:deadline-${d.id}@linoscore`,
+      `SEQUENCE:${d.sequence}`,
       `DTSTAMP:${stamp(now)}`,
       calendarStart(d),
-      `SUMMARY:${icsEscape(d.title + matter)}`,
-      `DESCRIPTION:${icsEscape([d.description || "", d.case ? `Matter: ${d.case.title}` : ""].filter(Boolean).join("\n"))}`,
+      `SUMMARY:${icsEscape(label + matter)}`,
+      `DESCRIPTION:${icsEscape(firm.privateCalendar?"":[d.description || "", d.case ? `Matter: ${d.case.title}` : ""].filter(Boolean).join("\n"))}`,
       // A day-before reminder in the subscriber's calendar app.
       "BEGIN:VALARM",
       "ACTION:DISPLAY",
       "TRIGGER:-P1D",
-      `DESCRIPTION:${icsEscape(d.title)}`,
+      `DESCRIPTION:${icsEscape(label)}`,
       "END:VALARM",
       "END:VEVENT",
     );
@@ -64,7 +66,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ tok
     headers: {
       "Content-Type": "text/calendar; charset=utf-8",
       "Content-Disposition": `inline; filename="${cleanToken}.ics"`,
-      "Cache-Control": "public, max-age=3600",
+      "Cache-Control": "private, no-store",
     },
   });
 }

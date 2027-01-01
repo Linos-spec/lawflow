@@ -1,3 +1,4 @@
+import { syncTasks } from "@/lib/family-tasks";
 import { validZone } from "@/lib/event-time";
 import { z } from "zod";
 import {
@@ -7,7 +8,15 @@ import {
 } from "@/lib/auth-guard";
 import { errorResponse, successResponse } from "@/lib/api/response";
 import { prisma } from "@/lib/prisma";
-import { reported, planSchema } from "@/lib/family-plan";
+import { can } from "@/lib/rbac";
+import { runConflictCheck } from "@/lib/conflict-check";
+import { partyDecision } from "@/lib/matter-screen";
+import {
+  reported,
+  planSchema,
+  withOpponents,
+  initialPlan,
+} from "@/lib/family-plan";
 import { entitledOr402 } from "@/lib/entitlement";
 
 const request = z.discriminatedUnion("action", [
@@ -28,11 +37,14 @@ const request = z.discriminatedUnion("action", [
       action: z.literal("save"),
       updatedAt: z.string().datetime(),
       plan: planSchema,
+      review: z.unknown().optional(),
     })
     .strict(),
   z
     .object({
       action: z.literal("confirm"),
+      reconciled: z.boolean().optional(),
+      allDay: z.boolean().optional(),
       index: z.number().int().nonnegative().default(0),
       time: z
         .string()
@@ -63,6 +75,7 @@ const request = z.discriminatedUnion("action", [
   z
     .object({
       action: z.literal("dismiss"),
+      reconciled: z.literal(true),
       index: z.number().int().nonnegative().default(0),
       updatedAt: z.string().datetime(),
       reason: z.string().trim().min(3).max(300),
@@ -117,7 +130,76 @@ export async function POST(
       events.splice(index, 1, ...replacements);
       ownersByEvent.splice(index, 1, ...replacements.map(() => eventOwner));
     }
+    let decision: string | null = null;
+    const priorPlan = planSchema.safeParse(record.familyPlan);
+    const previous = withOpponents(
+      priorPlan.success ? priorPlan.data : initialPlan(record.matterSubtype),
+      record.opposingParties,
+    );
     if (input.action === "save") {
+      const parties = input.plan.parties;
+      if (JSON.stringify(parties) !== JSON.stringify(previous.parties)) {
+        const changed = parties.filter(
+          (p) =>
+            !previous.parties.some(
+              (v) =>
+                v.role === p.role &&
+                v.name === p.name &&
+                (v.aliases || "") === (p.aliases || "") &&
+                (v.relationship || "") === (p.relationship || ""),
+            ),
+        );
+        const names = (p: (typeof parties)[number]) => [
+          p.name,
+          ...(p.aliases || "")
+            .split(",")
+            .map((v) => v.trim())
+            .filter(Boolean),
+        ];
+        const check = await runConflictCheck(
+          {
+            firmId,
+            caseId,
+            name: "",
+            aliases: changed
+              .filter((p) => p.role !== "Opposing party")
+              .flatMap(names),
+            adverseParties: changed
+              .filter((p) => p.role === "Opposing party")
+              .flatMap(names),
+          },
+          tx,
+        );
+        const result = partyDecision(
+          check,
+          [firmId, caseId, input.updatedAt, parties],
+          can(ctx.role, "conflict.review"),
+          input.review,
+        );
+        if (!result.decision) return result.blocked;
+        decision = result.decision;
+      }
+      input.plan.handoffBy = previous.handoffBy;
+      input.plan.handoffAt = previous.handoffAt;
+      if (input.plan.handoff !== previous.handoff) {
+        if (
+          ["Access delivered", "Access confirmed"].includes(
+            input.plan.handoff || "",
+          ) &&
+          (!record.portalEnabled ||
+            !record.portalToken ||
+            (record.portalExpiresAt && record.portalExpiresAt <= new Date()) ||
+            !(await tx.firm.count({
+              where: { id: firmId, portalEnabled: true },
+            })))
+        )
+          return errorResponse(
+            "Enable current portal access before recording delivery or confirmation.",
+            409,
+          );
+        input.plan.handoffBy = userId;
+        input.plan.handoffAt = new Date().toISOString();
+      }
       const owners = [
         ...new Set(
           input.plan.documents
@@ -131,6 +213,28 @@ export async function POST(
       )
         return errorResponse("Choose a reviewer from this firm.", 400);
       for (const item of input.plan.documents) {
+        const old = previous.documents.find(
+          (d) => d.documentId && d.documentId === item.documentId,
+        );
+        item.reviewHistory = old?.reviewHistory;
+        if (
+          item.documentId &&
+          item.status === "Reviewed" &&
+          (!item.versionId ||
+            !(await tx.document.count({
+              where: {
+                firmId,
+                caseId,
+                id: item.documentId,
+                currentVersionId: item.versionId,
+              },
+            })))
+        )
+          return errorResponse(
+            "A newer file needs review. Reload the matter.",
+            409,
+          );
+
         if (
           item.documentId &&
           !(await tx.document.findFirst({
@@ -151,6 +255,16 @@ export async function POST(
       }
     }
     if (input.action === "confirm") {
+      if (!input.reconciled)
+        return errorResponse(
+          "Check each reported date against the notice first.",
+          400,
+        );
+      if (!input.time && !input.allDay)
+        return errorResponse(
+          "Enter a verified time or explicitly confirm an all-day date.",
+          400,
+        );
       if (input.time && !validZone(input.zone))
         return errorResponse(
           "Use a time zone such as America/Toronto or UTC.",
@@ -191,7 +305,16 @@ export async function POST(
       },
       data:
         input.action === "save"
-          ? { familyPlan: input.plan }
+          ? {
+              familyPlan: input.plan,
+              opposingParties: [
+                ...new Set(
+                  input.plan.parties
+                    .filter((p) => p.role === "Opposing party")
+                    .map((p) => p.name),
+                ),
+              ],
+            }
           : {
               hearingReview: events.join("\n") || null,
               hearingOwnerId: ownersByEvent[0] ?? null,
@@ -249,6 +372,7 @@ export async function POST(
           data: {
             firmId,
             caseId,
+            reminderFor: event.id,
             title: "Prepare for " + event.title,
             description: details,
             priority: "HIGH",
@@ -263,57 +387,28 @@ export async function POST(
         });
     }
     if (input.action === "save") {
-      const reminders = [
-        ...input.plan.documents
-          .filter(
-            (d) => d.due && !["Reviewed", "Not applicable"].includes(d.status),
-          )
-          .map((d) => ({
-            title: "Disclosure · " + d.name,
-            dueDate: new Date(d.due!),
-            assigneeId: d.reviewer || record.responsibleAttorneyId || userId,
-          })),
-        ...(input.plan.records ?? [])
-          .filter((r) => r.kind === "Court order" && !r.done)
-          .map((r) => ({
-            title: "Verify compliance · " + r.title,
-            dueDate: new Date(r.date),
-            assigneeId: record.responsibleAttorneyId || userId,
-          })),
-      ];
-      const active = await tx.task.findMany({
-        where: {
-          caseId,
+      await syncTasks(
+        tx,
+        input.plan,
+        firmId,
+        caseId,
+        userId,
+        record.responsibleAttorneyId,
+      );
+    }
+    if (decision)
+      await tx.auditLog.create({
+        data: {
           firmId,
-          stepKey: "family-followup",
-          status: { notIn: ["CANCELLED", "DONE"] },
+          userId,
+          actorName: ctx.role,
+          action: "family.party.review",
+          entity: "Case",
+          entityId: caseId,
+          entityLabel: record.caseNumber,
+          details: decision,
         },
       });
-      for (const task of reminders) {
-        const prior = active.findIndex(
-          (t) =>
-            t.title === task.title &&
-            t.dueDate?.getTime() === +task.dueDate &&
-            t.assigneeId === task.assigneeId,
-        );
-        if (prior !== -1) active.splice(prior, 1);
-        else
-          await tx.task.create({
-            data: {
-              ...task,
-              stepKey: "family-followup",
-              caseId,
-              firmId,
-              priority: "HIGH",
-            },
-          });
-      }
-      if (active.length)
-        await tx.task.updateMany({
-          where: { firmId, caseId, id: { in: active.map((t) => t.id) } },
-          data: { status: "CANCELLED" },
-        });
-    }
     await tx.auditLog.create({
       data: {
         firmId,

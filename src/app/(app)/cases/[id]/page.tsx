@@ -1,4 +1,6 @@
 "use client";
+import {ReportButtons} from "@/components/case/report-buttons";
+import {EventActions,type EventInfo} from "@/components/deadlines/event-actions";
 import {FamilyPanel,type FamilyFields} from "@/components/case/family-panel";
 import {ContactNotice} from "@/components/contact-safety";
 import type {ContactInfo} from "@/lib/contact-safety";
@@ -23,11 +25,11 @@ import { toast } from "sonner";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
 interface CaseClient extends ContactInfo { id: string; name: string; email: string; phone: string | null; clientType: string; company: string | null; }
-interface CaseDeadline { notes?:string|null; id: string; title: string; dueDate: string; deadlineType: string; status: string; priority: string; }
+interface CaseDeadline extends EventInfo { notes?:string|null; id: string; title: string; dueDate: string; deadlineType: string; status: string; priority: string; }
 interface BillingLineItem { id: string; description: string; quantity: number; rate: number; amount: number; }
 interface BillingRecord { id: string; invoiceNumber: string; totalAmount: number; paidAmount: number; paymentStatus: string; issueDate: string | null; dueDate: string | null; lineItems: BillingLineItem[]; }
 interface CaseData extends FamilyFields {
-  portalMessages?:{createdAt:string;sender:string}[];
+  portalMessages?:{id:string;body:string;createdAt:string;sender:string}[];
   id: string; caseNumber: string; title: string; description: string | null; status: string; caseType: string; priority: string; notes: string | null; createdAt: string;
   openedDate: string | null; filingDate: string | null; statuteOfLimitations: string | null; jurisdiction: string | null; courtName: string | null;
   responsibleAttorneyId: string | null; assignedTeamIds: string[]; opposingParties: string[]; opposingCounsel: string | null;
@@ -85,7 +87,7 @@ export default function CaseWorkspace() {
   const [c, setC] = useState<CaseData | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
-  const [tab, setTab] = useState("overview");
+  const [tab, setTab] = useState("overview");useEffect(()=>{if(location.hash==="#deadlines")setTab("deadlines")},[])
   const [docs, setDocs] = useState<Doc[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [users, setUsers] = useState<FirmUser[]>([]);
@@ -138,7 +140,7 @@ export default function CaseWorkspace() {
       const res = await fetch("/api/v1/documents", { method: "POST", body: fd });
       const j = await res.json(); toast.dismiss(t);
       if (!res.ok) { toast.error(j.error || "Upload failed"); return; }
-      toast.success("Document uploaded"); loadDocs();
+      toast.success("Document uploaded"); loadDocs();loadCase();loadTasks();
     } catch { toast.dismiss(t); toast.error("Upload failed"); }
     finally { setUploading(false); if (fileInput.current) fileInput.current.value = ""; }
   };
@@ -161,12 +163,13 @@ export default function CaseWorkspace() {
 
   // Derived recent-activity feed from the data we have.
   const activity = [
-    ...(c.portalMessages||[]).map(msg=>({when:msg.createdAt,icon:FileText,text:"Portal message · "+msg.sender})),
-    ...(c.familyPlan?.records||[]).map(r=>({when:r.date,icon:CalendarClock,text:r.kind+" · "+r.title+" · "+r.details})),
+    ...(c.portalMessages||[]).map(msg=>({source:msg.body,when:msg.createdAt,icon:FileText,text:"Portal message · "+msg.sender})),
+    ...(c.familyPlan?.records||[]).map(r=>({source:r.details||undefined,when:r.date,icon:CalendarClock,text:r.kind+" · "+r.title+(r.kind==="Court order"?(r.done?" · Verified":" · Pending"):"")})),
     ...tasks.filter(t=>t.dueDate).map(t=>({when:t.dueDate!,icon:CalendarClock,text:"Task · "+t.title})),
-    ...docs.map((d) => ({ when: d.updatedAt, icon: FileText, text: `Document: ${d.title}` })),
-    ...c.billingRecords.map((b) => ({ when: b.issueDate || b.dueDate, icon: DollarSign, text: `Invoice ${b.invoiceNumber} — ${formatCurrency(Number(b.totalAmount))}` })),
-    ...c.deadlines.map((d) => ({ when: d.dueDate, icon: CalendarClock, text: `Deadline: ${d.title}` })),
+    ...docs.map((d) => ({ when: d.updatedAt,href:"/documents/"+d.id, icon: FileText, text: `Document: ${d.title}` })),
+    ...c.billingRecords.map((b) => ({ when: b.issueDate || b.dueDate,href:"/billing/"+b.id, icon: DollarSign, text: `Invoice ${b.invoiceNumber} — ${formatCurrency(Number(b.totalAmount))}` })),
+    ...c.deadlines.flatMap(d=>(d.revisions??[]).map(r=>({when:r.at,icon:CalendarClock,text:r.action+" · "+d.title+" · Previously "+r.previousDate.slice(0,10),source:r.reason}))),
+    ...c.deadlines.map((d) => ({source:d.eventSource||undefined, when: d.dueDate, icon: CalendarClock, text: `Deadline · ${d.title} · ${d.status} ${d.eventTime??""} ${d.eventZone??""}` })),
     { when: c.createdAt, icon: Briefcase, text: "Case opened" },
   ].filter((a) => a.when).sort((a, b) => +new Date(b.when!) - +new Date(a.when!));
 
@@ -296,7 +299,7 @@ export default function CaseWorkspace() {
       )}
 
       {/* ── ACTIVITY ── */}
-      {tab === "activity" && <Card><H2>Activity</H2><ActivityFeed items={activity} /></Card>}
+      {tab === "activity" && <Card><H2>Activity</H2><ReportButtons caseId={id} title="Matter chronology" text={activity.map(a=>a.when?.slice(0,10)+" · "+a.text+("source" in a&&a.source?" · "+a.source:"")).join("\n")}/><ActivityFeed items={activity} /></Card>}
 
       {/* ── DOCUMENTS ── */}
       {tab === "documents" && (
@@ -360,13 +363,13 @@ export default function CaseWorkspace() {
               {c.deadlines.map((d) => {
                 const overdue = d.status === "OVERDUE" || (d.status === "PENDING" && new Date(d.dueDate) < new Date());
                 return (
-                  <div key={d.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0.6rem 0.75rem", borderRadius: 8, background: overdue ? "var(--danger-bg)" : "var(--bg-base)" }}>
+                  <div key={d.id+d.updatedAt} style={{ display: "flex",flexWrap:"wrap", alignItems: "center", justifyContent: "space-between", padding: "0.6rem 0.75rem", borderRadius: 8, background: overdue ? "var(--danger-bg)" : "var(--bg-base)" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
                       {d.status === "COMPLETED" ? <Clock style={{ width: 16, height: 16, color: "var(--success)" }} /> : <AlertCircle style={{ width: 16, height: 16, color: overdue ? "var(--danger)" : "var(--gold)" }} />}
-                      <div><p style={{ fontSize: "0.87rem", fontWeight: 600, color: overdue ? "var(--danger)" : "var(--navy)" }}>{d.title}</p><p style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{formatStatusLabel(d.deadlineType)}</p>{d.notes&&<p className="text-xs break-words">{d.notes}</p>}</div>
+                      <div><p style={{ fontSize: "0.87rem", fontWeight: 600, color: overdue ? "var(--danger)" : "var(--navy)" }}>{d.title}</p><p style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{formatStatusLabel(d.deadlineType)}</p>{d.notes&&<details className="text-xs break-words"><summary>Original notes</summary>{d.notes}</details>}</div>
                     </div>
                     <span style={{ fontSize: "0.83rem", fontWeight: 600, color: overdue ? "var(--danger)" : "var(--text-secondary)" }}>{formatDate(d.dueDate)}</span>
-                  </div>
+                  <EventActions event={d} refresh={()=>{loadCase();loadTasks()}}/></div>
                 );
               })}
             </div>
@@ -379,7 +382,7 @@ export default function CaseWorkspace() {
         <Card>
           <H2>Communications</H2>
           <p style={{ fontSize: "0.88rem", color: "var(--text-secondary)", marginBottom: "0.9rem" }}>Secure two-way messaging with your client runs through the client portal. Enable the portal to share a private link — the client can message you, upload documents, and track progress with no login.</p>
-          <CasePortal caseId={id} />
+          <CasePortal caseId={id} refresh={loadCase} />
         </Card>
       )}
 
@@ -468,14 +471,14 @@ function Row({ label, value, danger }: { label: string; value: string; danger?: 
   return <div style={{ display: "flex", justifyContent: "space-between", gap: "1rem", fontSize: "0.86rem", padding: "0.3rem 0" }}><span style={{ color: "var(--text-secondary)" }}>{label}</span><span style={{ fontWeight: 600, color: danger ? "var(--danger)" : "var(--navy)", textAlign: "right" }}>{value}</span></div>;
 }
 
-function ActivityFeed({ items }: { items: { when?: string | null; icon: React.ComponentType<{ style?: React.CSSProperties }>; text: string }[] }) {
+function ActivityFeed({ items }: { items: { href?:string;source?:string;when?: string | null; icon: React.ComponentType<{ style?: React.CSSProperties }>; text: string }[] }) {
   if (items.length === 0) return <p style={{ fontSize: "0.88rem", color: "var(--text-muted)" }}>No recent activity.</p>;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
       {items.map((a, i) => { const Icon = a.icon; return (
         <div key={i} style={{ display: "flex", gap: "0.6rem", alignItems: "center" }}>
           <div style={{ width: 28, height: 28, borderRadius: "50%", background: "var(--bg-base)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Icon style={{ width: 14, height: 14 }} /></div>
-          <span style={{ flex: 1, fontSize: "0.85rem", color: "var(--navy)" }}>{a.text}</span>
+          <span style={{ flex: 1, fontSize: "0.85rem", color: "var(--navy)" }}>{a.href?<Link className="underline" href={a.href}>{a.text}</Link>:a.text}{a.source&&<details><summary>View source</summary><p className="whitespace-pre-wrap break-words">{a.source}</p></details>}</span>
           <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{a.when ? formatDate(a.when) : ""}</span>
         </div>
       ); })}

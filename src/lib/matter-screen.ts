@@ -60,3 +60,31 @@ export function reviewFor(
     matches: check.matches,
   });
 }
+
+export function partyDecision(
+  check: Awaited<ReturnType<typeof runConflictCheck>>,
+  target: unknown,
+  allowed: boolean,
+  review: unknown,
+) {
+  const version = createHash("sha256")
+    .update(JSON.stringify([target, check]))
+    .digest("hex");
+  const decision = reviewFor({ ...check, version }, allowed, review);
+  const blocked = Response.json(
+    {
+      success: false,
+      error: "Review the matching records before saving.",
+      review: {
+        version,
+        allowed,
+        direct: check.status === "CONFLICT",
+        matches: check.matches.map((m) => m.reason),
+        decision: "",
+        note: "",
+      },
+    },
+    { status: 409 },
+  );
+  return { decision, blocked };
+}

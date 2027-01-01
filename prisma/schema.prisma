@@ -333,6 +333,7 @@ model Firm {
   // Keep the default in the database for all writers.
   publicId  String   @unique @default(dbgenerated("(gen_random_uuid())::text"))
   // iCal feed token (nullable; generated on demand) for calendar subscription.
+  privateCalendar Boolean @default(false)
   calendarToken String? @unique
   // Opt-in "AI Employee" mode — a firm admin enables the AI pipeline workspace.
   aiModeEnabled Boolean @default(false)
@@ -663,6 +664,8 @@ model Case {
 }
 
 model Deadline {
+  revisions Json?
+  sequence Int @default(0)
   eventTime String?
   eventZone String?
   eventLocation String?
@@ -1054,6 +1057,7 @@ enum TaskStatus {
 }
 
 model Task {
+  reminderFor String?
   id          String     @id @default(cuid())
   title       String
   description String?

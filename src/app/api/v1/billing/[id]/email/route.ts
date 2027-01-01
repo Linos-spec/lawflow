@@ -114,7 +114,7 @@ export async function POST(
     });
     const reply = address.safeParse(inv.firm.email);
     return {
-      entry,
+      entry,clientId:inv.client.id,clientUpdatedAt:inv.client.updatedAt,
       mail: {
         ...invoiceMessage(inv, copy),
         to: to.data,
@@ -125,6 +125,11 @@ export async function POST(
   if (!result.mail) return errorResponse(result.error, result.status);
   const { pdf, inlineLogo, ...message } = result.mail;
   const attachment = await invoicePdf(pdf).catch(() => null);
+  const verified=await prisma.client.findFirst({where:{id:result.clientId,firmId,updatedAt:result.clientUpdatedAt,email:message.to},select:{preferredContactMethod:true,permitEmail:true,permitText:true,permitVoicemail:true}})
+  if(!verified||emailBlocked(verified)){
+    await prisma.auditLog.update({where:{id:result.entry.id},data:{action:"invoice.email.failed"}})
+    return errorResponse("Contact changed. Reopen the invoice and verify the destination.",409)
+  }
   const { delivered } = attachment
     ? await sendEmail({ ...message, attachments: [...inlineLogo, attachment] })
     : { delivered: false };

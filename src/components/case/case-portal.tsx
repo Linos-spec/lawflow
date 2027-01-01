@@ -5,7 +5,7 @@ import { MonitorSmartphone, Copy, Loader2, ExternalLink, Lock, CalendarClock, Sh
 import { toast } from "sonner";
 import { PortalMessages } from "./portal-messages";
 
-export function CasePortal({ caseId }: { caseId: string }) {
+export function CasePortal({ caseId,refresh }: { caseId: string;refresh?:()=>void }) {
   const [enabled, setEnabled] = useState(false);
   const [url, setUrl] = useState<string | null>(null);
   const [pinSet, setPinSet] = useState(false);
@@ -38,7 +38,7 @@ export function CasePortal({ caseId }: { caseId: string }) {
       const res = await fetch(`/api/v1/cases/${caseId}/portal`, { method: "POST" });
       const json = await res.json();
       if (!res.ok) { toast.error(json.error || "Failed"); return; }
-      setEnabled(true); setUrl(json.data.portalUrl);
+      refresh?.();setEnabled(true); setUrl(json.data.portalUrl);
       try { await navigator.clipboard.writeText(json.data.portalUrl); } catch {}
       toast.success("Client portal enabled — link copied");
     } finally { setBusy(false); }
@@ -47,7 +47,7 @@ export function CasePortal({ caseId }: { caseId: string }) {
   const disable = async () => {
     setBusy(true);
     try {
-      await fetch(`/api/v1/cases/${caseId}/portal`, { method: "DELETE" });
+      const result=await fetch(`/api/v1/cases/${caseId}/portal`, { method: "DELETE" });if(!result.ok){toast.error("Could not revoke access");return}refresh?.();
       setEnabled(false);
       toast.success("Client portal turned off");
     } finally { setBusy(false); }
@@ -70,7 +70,7 @@ export function CasePortal({ caseId }: { caseId: string }) {
       setExpiresAt(json.data.expiresAt);
       setExpiryInput(json.data.expiresAt ? json.data.expiresAt.slice(0, 10) : "");
       setPinInput("");
-      toast.success(okMsg);
+      refresh?.();toast.success(okMsg);
     } finally { setSavingAccess(false); }
   };
 

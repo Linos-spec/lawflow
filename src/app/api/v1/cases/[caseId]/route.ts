@@ -27,6 +27,7 @@ export async function PATCH(
   if(input.clientId!==undefined||input.opposingParties!==undefined){
     const record=await prisma.case.findFirstOrThrow({where:{id:caseId,firmId:ctx.firmId}});
     if((input.clientId!==undefined&&input.clientId!==record.clientId)||(input.opposingParties&&JSON.stringify(input.opposingParties)!==JSON.stringify(record.opposingParties))){
+      if(record.caseType==="FAMILY")return errorResponse("Use People and documents to update family parties with conflict review.",409)
       const {matterScreen}=await import("@/lib/matter-screen");
       const check=await matterScreen(prisma,ctx.firmId,{caseId,clientId:input.clientId??record.clientId,opposingParties:input.opposingParties??record.opposingParties});
       if(check.status!=="CLEAR")return errorResponse("Party changes require a new conflict review through intake.",409)
@@ -74,7 +75,7 @@ export async function GET(
   const caseRecord = await prisma.case.findFirst({
     where: { id: caseId, firmId: ctx.firmId },
     include: {
-      portalMessages:{select:{createdAt:true,sender:true},orderBy:{createdAt:"desc"}},
+      firm:{select:{portalEnabled:true,name:true}},portalMessages:{where:{firmId:ctx.firmId},select:{id:true,createdAt:true,sender:true,body:true},orderBy:{createdAt:"desc"}},
       client: true,
       deadlines: { orderBy: { dueDate: "asc" } },
       billingRecords: {
@@ -88,5 +89,6 @@ export async function GET(
     return errorResponse("Case not found", 404);
   }
 
-  return successResponse(caseRecord);
+  const {firm,portalPinHash,portalToken,...result}=caseRecord
+  return successResponse({...result,firmName:firm.name,portalActive:!!(firm.portalEnabled&&result.portalEnabled&&portalToken&&(!result.portalExpiresAt||result.portalExpiresAt>new Date())),hasPortalPin:!!portalPinHash});
 }

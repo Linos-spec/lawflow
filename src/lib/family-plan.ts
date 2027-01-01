@@ -19,6 +19,7 @@ export const progress = [
 export const categories = [
   "Parenting exchange",
   "Holiday",
+  "Vacation",
   "Income",
   "Expense",
   "Asset",
@@ -29,6 +30,11 @@ export const categories = [
   "Case event",
 ] as const;
 export const planSchema = z.object({
+  holidayPriority: z.boolean().optional(),
+  jurisdiction: z.string().max(160).optional(),
+  clauses: z.record(z.string(), z.string().max(10000)).optional(),
+  handoffBy: z.string().optional(),
+  handoffAt: z.string().optional(),
   handoff: z
     .enum([
       "Awaiting client",
@@ -42,6 +48,8 @@ export const planSchema = z.object({
       z
         .object({
           kind: z.enum(categories),
+          parent: z.string().max(150).optional(),
+          skip: z.array(z.string().date()).max(500).optional(),
           title: z.string().trim().min(1).max(300),
           date: z.string().date(),
           amount: z.string().regex(/^([0-9]{1,10}(\.[0-9]{1,2})?)?$/),
@@ -56,7 +64,12 @@ export const planSchema = z.object({
           done: z.boolean(),
           details: z.string().max(1000),
         })
-        .refine((v) => v.repeat === "Once" || !v.until || v.until >= v.date)
+        .refine(
+          (v) =>
+            (v.repeat === "Once" && v.kind !== "Vacation") ||
+            !v.until ||
+            v.until >= v.date,
+        )
         .refine(
           (v) =>
             ![
@@ -88,6 +101,15 @@ export const planSchema = z.object({
         status: z.enum(progress),
         documentId: z.string().optional(),
         versionId: z.string().optional(),
+        reviewHistory: z
+          .array(
+            z.object({
+              version: z.string(),
+              status: z.string(),
+              at: z.string(),
+            }),
+          )
+          .optional(),
         reviewer: z.string().optional(),
         due: z.union([z.string().date(), z.literal("")]).optional(),
       }),
@@ -117,8 +139,22 @@ export function subtypeOf(answers: unknown) {
 export function reported(text: string | null) {
   return (text || "")
     .split(
-      /(?:[;\n]+|,\s*(?!\d{4}\b)(?=(?:[A-Za-z]+\s+){0,3}(?:hearing|conference|trial|disclosure|deadline|filing|mediation|meeting|\d{1,2}\/|\d{4}-|[a-z]{3,9}\s+\d)\b)|\s+and\s+(?=(?:trial|hearing|disclosure|filing|conference)\b))/i,
+      /(?:[.!?]\s+(?=[A-Z])|[;\n]+|,\s*(?!\d{4}\b)(?=(?:[A-Za-z]+\s+){0,3}(?:hearing|conference|trial|disclosure|deadline|filing|mediation|meeting|\d{1,2}\/|\d{4}-|[a-z]{3,9}\s+\d)\b)|\s+and\s+(?=(?:trial|hearing|disclosure|filing|conference)\b))/i,
     )
     .map((s) => s.trim())
     .filter(Boolean);
+}
+
+export function withOpponents(plan: Plan, names: string[]): Plan {
+  const extra = names.filter(
+    (n) =>
+      !plan.parties.some((p) => p.role === "Opposing party" && p.name === n),
+  );
+  return {
+    ...plan,
+    parties: [
+      ...plan.parties,
+      ...extra.map((name) => ({ role: "Opposing party" as const, name })),
+    ],
+  };
 }

@@ -1,4 +1,5 @@
 "use client";
+import {PartyDecision,type PartyReview} from "@/components/party-review";
 import {ContactFields} from "@/components/contact-safety";
 import {unverified,cautious} from "@/lib/contact-safety";
 
@@ -15,6 +16,8 @@ export default function EditClientPage() {
   const [saving, setSaving] = useState(false);
   const [notFound, setNotFound] = useState(false);
   const [aliases,setAliases]=useState("");
+  const [review,setReview]=useState<PartyReview|null>(null);
+  const [original,remember]=useState({email:"",phone:"",updatedAt:""});
   const [contact,setContact]=useState(cautious);
   const [form, setForm] = useState({
     name: "",
@@ -38,6 +41,7 @@ export default function EditClientPage() {
         if (!active) return;
         if (!res.ok || !json?.success || !json.data) { setNotFound(true); return; }
         const c = json.data;
+        remember({email:c.email||"",phone:c.phone||"",updatedAt:c.updatedAt});
         if(unverified(c)){c.permitEmail=false;c.permitText=false;c.permitVoicemail=false}
         setAliases((c.aliases||[]).join(", "));setContact({preferredContactMethod:c.preferredContactMethod||"",permitEmail:c.permitEmail,permitText:c.permitText,permitVoicemail:c.permitVoicemail,bestTimeToContact:c.bestTimeToContact||"",communicationRestrictions:c.communicationRestrictions||""});
         setForm({
@@ -67,8 +71,7 @@ export default function EditClientPage() {
         body: JSON.stringify({
           aliases:aliases.split(",").map(n=>n.trim()).filter(Boolean),...contact, preferredContactMethod:contact.preferredContactMethod||undefined,
           name: form.name,
-          email: form.email || undefined,
-          phone: form.phone || undefined,
+          review,expectedUpdate:original.updatedAt,email:form.email.trim(),phone:form.phone.trim(),
           company: form.company || undefined,
           clientType: form.clientType,
           status: form.status,
@@ -76,7 +79,7 @@ export default function EditClientPage() {
         }),
       });
       const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.success) throw new Error(json?.error || "Failed to save changes");
+      setReview(json?.review??null);if (!res.ok || !json?.success) throw new Error(json?.error || "Failed to save changes");
       toast.success("Client updated");
       router.push(`/clients/${clientId}`);
     } catch (err) {
@@ -152,7 +155,8 @@ export default function EditClientPage() {
         </div>
 
         <div>
-          <label className="block">Former names and aliases (comma-separated)<input className="lf-input" value={aliases} onChange={e=>setAliases(e.target.value)}/></label><ContactFields value={contact} onChange={setContact}/>
+          <label className="block">Former names and aliases (comma-separated)<input className="lf-input" value={aliases} onChange={e=>setAliases(e.target.value)}/></label>{(form.email!==original.email||form.phone!==original.phone)&&<p role="status">Changing or removing a destination disables its permissions. Save first, then reopen this profile to authorize a verified destination.</p>}
+          {review&&<PartyDecision review={review} onChange={setReview}/>}<ContactFields value={{...contact,...(form.email!==original.email?{permitEmail:false}:{}),...(form.phone!==original.phone?{permitText:false,permitVoicemail:false}:{})}} onChange={setContact}/>
           <label className="lf-label">Notes</label>
           <textarea className="lf-input" rows={3} placeholder="Any additional notes about the client..." value={form.notes} onChange={(e) => update("notes", e.target.value)} style={{ resize: "vertical" }} />
         </div>

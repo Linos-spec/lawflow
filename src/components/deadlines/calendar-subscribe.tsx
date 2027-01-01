@@ -5,6 +5,7 @@ import { CalendarDays, Loader2, Copy, Check, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
 export function CalendarSubscribe() {
+  const [privacy,changePrivacy]=useState(false);
   const [url, setUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState(false);
@@ -14,7 +15,7 @@ export function CalendarSubscribe() {
     fetch("/api/v1/firm/calendar-feed")
       .then((r) => r.json())
       .then((j) => {
-        if (j.success) setUrl(j.data.url);
+        if (j.success){setUrl(j.data.url);changePrivacy(j.data.privateCalendar)}
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -64,6 +65,7 @@ export function CalendarSubscribe() {
         deadline — each with a day-before reminder. Read-only and always up to date.
       </p>
 
+      {!loading&&<label className="block mb-3"><input type="checkbox" checked={privacy} onChange={async e=>{const privateCalendar=e.target.checked;const res=await fetch("/api/v1/firm/calendar-feed",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({privateCalendar})});if(res.ok)changePrivacy(privateCalendar);else toast.error("An administrator or partner must update calendar privacy.")}}/> Show only matter numbers and dates in the firm calendar feed. Previously synced copies may remain.</label>}
       {loading ? (
         <div className="flex items-center gap-2 text-sm" style={{ color: "var(--text-muted)" }}>
           <Loader2 className="animate-spin" style={{ width: 16, height: 16 }} />

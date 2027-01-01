@@ -1,14 +1,17 @@
 import { useState } from "react";
 import { toast } from "sonner";
+import { PartyDecision, type PartyReview } from "../party-review";
 import { FamilyRegister } from "./family-register";
 import {
   reported,
   initialPlan,
+  withOpponents,
   roles,
   progress,
   type Plan,
 } from "@/lib/family-plan";
 export interface FamilyFields {
+  portalActive: boolean;
   updatedAt: string;
   matterSubtype: string | null;
   familyPlan: Plan | null;
@@ -35,8 +38,12 @@ export function FamilyPanel({
   reload: () => Promise<void>;
 }) {
   const [plan, setPlan] = useState(
-    m.familyPlan ?? initialPlan(m.matterSubtype),
+    withOpponents(
+      m.familyPlan ?? initialPlan(m.matterSubtype),
+      m.opposingParties,
+    ),
   );
+  const [review, setReview] = useState<PartyReview | null>(null);
   const [date, setDate] = useState("");
   const [title, setTitle] = useState("Family court hearing");
   const events = reported(m.hearingReview);
@@ -63,10 +70,13 @@ export function FamilyPanel({
       ),
     });
   }
+  const [reconciled, checkDates] = useState(false);
+  const [allDay, wholeDay] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   function change(next: Plan) {
+    setReview(null);
     setPlan(next);
     setDirty(true);
   }
@@ -79,7 +89,9 @@ export function FamilyPanel({
         body: JSON.stringify({ ...data, updatedAt: m.updatedAt }),
       });
       if (!res.ok) {
-        toast.error((await res.json()).error);
+        const reply = await res.json();
+        setReview(reply.review ?? null);
+        toast.error(reply.error);
         return;
       }
       toast.success("Matter updated");
@@ -117,6 +129,8 @@ export function FamilyPanel({
                     className="underline ml-2"
                     onClick={() => {
                       choose(i);
+                      checkDates(false);
+                      wholeDay(false);
                       editSplit(v);
                       setDate("");
                       selectLink("");
@@ -164,6 +178,25 @@ export function FamilyPanel({
             Verify the selected entry against the notice. If it contains
             multiple events, separate them before confirming.
           </p>
+          <label className="block">
+            <input
+              type="checkbox"
+              checked={reconciled}
+              onChange={(e) => checkDates(e.target.checked)}
+            />{" "}
+            I checked the notice and accounted for every reported date
+            separately.
+          </label>
+          {!info.time && (
+            <label className="block">
+              <input
+                type="checkbox"
+                checked={allDay}
+                onChange={(e) => wholeDay(e.target.checked)}
+              />{" "}
+              Verified all-day date without a scheduled time
+            </label>
+          )}
           <details>
             <summary>Split selected entry into multiple events</summary>
             <textarea
@@ -266,10 +299,18 @@ export function FamilyPanel({
             </label>
             <button
               className="lf-btn lf-btn-primary"
-              disabled={!date || !title.trim() || !!(same.length && !link)}
+              disabled={
+                !reconciled ||
+                (!info.time && !allDay) ||
+                !date ||
+                !title.trim() ||
+                !!(same.length && !link)
+              }
               onClick={() =>
                 send({
                   action: "confirm",
+                  reconciled,
+                  allDay,
                   index,
                   date,
                   title,
@@ -280,7 +321,9 @@ export function FamilyPanel({
                 })
               }
             >
-              Confirm hearing
+              {info.type === "COURT_APPEARANCE"
+                ? "Confirm hearing"
+                : "Confirm event"}
             </button>
           </div>
           <details>
@@ -295,8 +338,10 @@ export function FamilyPanel({
             </label>
             <button
               className="lf-btn lf-btn-outline"
-              disabled={reason.trim().length < 3}
-              onClick={() => send({ action: "dismiss", index, reason })}
+              disabled={!reconciled || reason.trim().length < 3}
+              onClick={() =>
+                send({ action: "dismiss", index, reason, reconciled })
+              }
             >
               Dismiss date
             </button>
@@ -315,8 +360,16 @@ export function FamilyPanel({
           open items
         </summary>
         <fieldset disabled={busy} className="space-y-3 mt-3 min-w-0">
+          <p>
+            Current portal access · {m.portalActive ? "Active" : "Inactive"}
+            {plan.handoffAt &&
+              " · Last recorded by " +
+                (users.find((u) => u.id === plan.handoffBy)?.name || "staff") +
+                " on " +
+                new Date(plan.handoffAt).toLocaleString()}
+          </p>
           <label>
-            Safe portal handoff
+            Safe portal handoff · historical record
             <select
               className="lf-input"
               value={plan.handoff || ""}
@@ -512,6 +565,23 @@ export function FamilyPanel({
                   >
                     Open file
                   </a>
+                  {doc.reviewHistory?.map((h) => (
+                    <p key={h.version}>
+                      Earlier version · {h.status} ·{" "}
+                      <a
+                        className="underline"
+                        href={
+                          "/api/v1/documents/" +
+                          doc.documentId +
+                          "/versions/" +
+                          h.version +
+                          "/download"
+                        }
+                      >
+                        Download prior file
+                      </a>
+                    </p>
+                  ))}
                   {doc.versionId !==
                     docs.find((d) => d.id === doc.documentId)
                       ?.currentVersionId && (
@@ -559,7 +629,8 @@ export function FamilyPanel({
             Dated open disclosures and unverified court orders create follow-up
             tasks. Update the checklist to close them.
           </p>
-          <FamilyRegister plan={plan} change={change} />
+          {review && <PartyDecision review={review} onChange={setReview} />}
+          <FamilyRegister caseId={m.id} plan={plan} change={change} />
           <div className="flex flex-wrap gap-2">
             <button
               className="lf-btn lf-btn-outline"
@@ -578,7 +649,9 @@ export function FamilyPanel({
             <button
               className="lf-btn lf-btn-primary"
               disabled={!dirty}
-              onClick={() => send({ action: "save", plan })}
+              onClick={() =>
+                send({ action: "save", plan, review: review ?? undefined })
+              }
             >
               Save checklist
             </button>

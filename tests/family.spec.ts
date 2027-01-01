@@ -1,3 +1,6 @@
+import { execFileSync } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { PDFParse } from "pdf-parse";
 import { test, expect } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { hash } from "bcryptjs";
@@ -21,7 +24,8 @@ test("Family intake, safe contact, review, checklist and hearing confirmation", 
   page,
   request,
 }) => {
-  test.setTimeout(90000);
+  test.setTimeout(120000);
+  page.setDefaultTimeout(10000);
   expect(process.env.LEGAL_TEST_DATABASE).toBe("isolated");
   expect(new URL(process.env.DATABASE_URL!).hostname).toBe("127.0.0.1");
   const db = new PrismaClient(),
@@ -132,6 +136,9 @@ test("Family intake, safe contact, review, checklist and hearing confirmation", 
     expect((await get("overview")).hearingReviews[0].id).toBe(caseId);
     await page.getByLabel("Verified date").fill("2030-05-18");
     const confirm = button("Confirm hearing");
+    await expect(confirm).toBeDisabled();
+    await page.getByLabel(/I checked the notice/).check();
+    await page.getByLabel(/Verified all-day/).check();
     await confirm.click();
     await expect(confirm).toHaveCount(0);
     await post(
@@ -151,14 +158,14 @@ test("Family intake, safe contact, review, checklist and hearing confirmation", 
     );
     await page.getByText(/People and documents/).click();
     await button("Add related person").click();
-    await page.getByLabel("Party role 1").selectOption("Child");
-    await page.getByLabel("Party name 1").fill("Fictional Child");
+    await page.getByLabel("Party role 2").selectOption("Child");
+    await page.getByLabel("Party name 2").fill("Fictional Child");
     await page.getByLabel("Document status 2").selectOption("Received");
     const saved = page.waitForResponse((r) => r.url().endsWith("/family"));
     await button("Save checklist").click();
     expect((await saved).ok()).toBe(true);
     const plan = (await get(path)).familyPlan;
-    expect(plan.parties[0].role).toBe("Child");
+    expect(plan.parties[1].role).toBe("Child");
     expect(plan.documents[1].status).toBe("Received");
     const invoice = await post("billing", {
       caseId,
@@ -364,6 +371,7 @@ test("Family intake, safe contact, review, checklist and hearing confirmation", 
       user.id,
     ]);
     const confirmation = {
+      reconciled: true,
       action: "confirm",
       date: "2030-05-18",
       time: "09:00",
@@ -393,6 +401,7 @@ test("Family intake, safe contact, review, checklist and hearing confirmation", 
       route + "/family",
       {
         action: "dismiss",
+        reconciled: true,
         reason: "Court withdrew the notice",
         updatedAt: after.updatedAt,
       },
@@ -411,6 +420,7 @@ test("Family intake, safe contact, review, checklist and hearing confirmation", 
       },
     });
     expect(upload.ok()).toBeTruthy();
+    await post(path + "/portal", {}, 200);
     await page.goto("/cases/" + caseId);
     await page.getByText(/People and documents/).click();
     await page
@@ -444,11 +454,47 @@ test("Family intake, safe contact, review, checklist and hearing confirmation", 
       if (i === 3)
         await group.getByLabel("Frequency").selectOption("Every two weeks");
     }
+    await page.getByLabel("As of", { exact: true }).fill("2030-05-31");
+    await page.getByLabel("Schedule month").fill("2030-05");
     await expect(page.getByText("Support balance · 300.00")).toBeVisible();
-    await page.getByText(/Parenting schedule · first/).click();
+    await expect(page.getByText(/Resolve overlap/).first()).toBeVisible();
     await expect(
-      page.getByText(/2030-05-15 · Sample Parenting exchange/),
+      page
+        .locator("p")
+        .filter({ hasText: /2030-05-15 · Sample Parenting exchange/ }),
     ).toBeVisible();
+    await page
+      .getByLabel("Holidays and vacations override", { exact: false })
+      .check();
+    await expect(
+      page
+        .locator("strong")
+        .filter({ hasText: "Special date takes precedence" }),
+    ).toBeVisible();
+    await page.getByLabel("Draft type").selectOption("Financial statement");
+    await page
+      .getByLabel("Firm-approved clauses")
+      .fill("Synthetic local clause");
+    for (const format of ["Word", "PDF"]) {
+      const wait = page.waitForEvent("download", { timeout: 10000 });
+      await button("Financial statement · " + format).click();
+      const file = await (await wait).path();
+      if (format === "Word") {
+        const xml = execFileSync("unzip", ["-p", file, "word/document.xml"], {
+          encoding: "utf8",
+        });
+        expect(xml).toContain("Synthetic local clause");
+        expect(xml).toContain("300.00");
+      } else {
+        const reader = new PDFParse({
+          data: new Uint8Array(await readFile(file)),
+        });
+        const content = await reader.getText();
+        expect(content.text).toContain("Synthetic local clause");
+        expect(content.text).toContain("300.00");
+        await reader.destroy();
+      }
+    }
     const download = page.waitForEvent("download");
     await button("Financial statement").click();
     expect((await download).suggestedFilename()).toBe(
@@ -472,6 +518,183 @@ test("Family intake, safe contact, review, checklist and hearing confirmation", 
       }),
     ).toBe(2);
     await page.setViewportSize({ width: 1280, height: 960 });
+    await test.step("Removing or replacing a destination revokes permission", async () => {
+      const target = await post("clients", {
+        name: "Dale Rowan",
+        email: "old@example.invalid",
+        phone: "5550123",
+        preferredContactMethod: "EMAIL",
+        permitEmail: true,
+        permitText: true,
+        permitVoicemail: true,
+      });
+      for (const email of ["changed@example.invalid", ""]) {
+        await page.goto("/clients/" + target.id + "/edit");
+        await page.getByPlaceholder("client@email.com").fill(email);
+        await page.locator('input[type="tel"]').fill("");
+        await button("Save changes").click();
+        await page.waitForURL("**/clients/" + target.id);
+        expect(await get("clients/" + target.id)).toMatchObject({
+          email: email || null,
+          phone: null,
+          permitEmail: false,
+          permitText: false,
+          permitVoicemail: false,
+        });
+      }
+    });
+    await test.step("Hold and authorize changed opposing parties", async () => {
+      await page.goto("/" + path);
+      await page.getByText(/People and documents/).click();
+      await button("Add related person").click();
+      await page.getByLabel("Party role 3").selectOption("Opposing party");
+      await page.getByLabel("Party name 3").fill("Avery North");
+      await button("Save checklist").click();
+      await expect(
+        page.getByText("Changes held for conflict review"),
+      ).toBeVisible();
+      expect((await get(path)).opposingParties).toEqual(["Jamie Sample"]);
+      await page
+        .getByRole("combobox", { name: "Party decision" })
+        .selectOption("WAIVED");
+      await page
+        .getByLabel("Reason for party decision")
+        .fill("Fictional waiver recorded by reviewer");
+      const approved = page.waitForResponse((r) => r.url().endsWith("/family"));
+      await button("Save checklist").click();
+      expect((await approved).status()).toBe(200);
+      expect((await get(path)).opposingParties).toEqual([
+        "Jamie Sample",
+        "Avery North",
+      ]);
+      expect(
+        await db.auditLog.count({
+          where: { firmId, entityId: caseId, action: "family.party.review" },
+        }),
+      ).toBeGreaterThan(0);
+    });
+    await test.step("A new version reopens review and retains prior sign-off", async () => {
+      const now = await get(path);
+      const review = now.familyPlan;
+      review.documents[3].status = "Reviewed";
+      review.records[2].done = true;
+      await post(
+        path + "/family",
+        { action: "save", updatedAt: now.updatedAt, plan: review },
+        200,
+      );
+      expect(
+        await db.task.count({
+          where: { caseId, stepKey: "family-followup", status: "DONE" },
+        }),
+      ).toBe(2);
+      const rev = await api.post(
+        "/api/v1/documents/" + review.documents[3].documentId + "/versions",
+        {
+          multipart: {
+            file: {
+              name: "revised.txt",
+              mimeType: "text/plain",
+              buffer: Buffer.from("New terms"),
+            },
+          },
+        },
+      );
+      expect(rev.status()).toBe(201);
+      const entry = (await get(path)).familyPlan.documents[3];
+      expect(entry.status).toBe("Received");
+      expect(entry.reviewHistory[0].status).toBe("Reviewed");
+      expect(
+        await db.task.count({
+          where: { caseId, stepKey: "family-followup", status: "TODO" },
+        }),
+      ).toBe(1);
+      await api.delete("/api/v1/" + path + "/portal");
+      expect((await get(path)).portalActive).toBe(false);
+    });
+    await test.step("Time, reminder, stable feed ID and calendar privacy", async () => {
+      await page.goto("/" + route + "#deadlines");
+      await page.getByText("Manage event").first().click();
+      const form = page
+        .locator("form")
+        .filter({ has: button("Apply event change") });
+      await form
+        .getByRole("combobox", { name: "Action" })
+        .selectOption("Adjourn");
+      await form.getByLabel("Reason").fill("New notice");
+      await form.getByLabel("New date").fill("2030-05-25");
+      await form.getByLabel("Local time").fill("10:00");
+      const moved = page.waitForResponse((r) =>
+        r.url().endsWith("/deadlines/" + existing.id),
+      );
+      await button("Apply event change").click();
+      expect((await moved).ok()).toBeTruthy();
+      const event = (await get(route)).deadlines[0];
+      expect(event.id).toBe(existing.id);
+      expect(event.revisions[0].previousDate).toContain("2030-05-18");
+      const prep = await db.task.findFirstOrThrow({
+        where: { reminderFor: existing.id },
+      });
+      expect(prep.dueDate?.toISOString()).toContain("2030-05-24");
+      const privacy = await api.patch("/api/v1/firm/calendar-feed", {
+        data: { privateCalendar: true },
+      });
+      expect(privacy.ok()).toBeTruthy();
+      const current = await (
+        await request.get(new URL(feed.url).pathname)
+      ).text();
+      expect(current).toContain("20300525T100000");
+      expect(current).not.toContain("20300518T090000");
+      expect(current).not.toContain("Sky Parker");
+      expect(current).not.toContain("Parenting hearing");
+      const cancel = await api.patch("/api/v1/deadlines/" + existing.id, {
+        data: {
+          action: "Cancel",
+          reason: "Hearing withdrawn",
+          updatedAt: event.updatedAt,
+        },
+      });
+      expect(cancel.ok()).toBeTruthy();
+      expect(
+        (await db.task.findUniqueOrThrow({ where: { id: prep.id } })).status,
+      ).toBe("CANCELLED");
+      expect(
+        await (await request.get(new URL(feed.url).pathname)).text(),
+      ).not.toContain("20300525T100000");
+    });
+    await test.step("Natural language reports remain separate", async () => {
+      const reported = await post("leads", {
+        caseType: "FAMILY",
+        name: "Quinn Xavier",
+        importantDates:
+          "Hearing May 18 at 9 am. File financial disclosure by May 8. Trial begins June 4.",
+      });
+      const case2 = (await post("leads/" + reported.lead.id + "/convert", {}))
+        .matter.id;
+      const target = "cases/" + case2;
+      expect(
+        (await get("overview")).hearingReviews.find(
+          (r: { id: string }) => r.id === case2,
+        ).count,
+      ).toBe(3);
+      const input = {
+        action: "confirm",
+        date: "2030-05-18",
+        title: "Hearing",
+        updatedAt: (await get(target)).updatedAt,
+      };
+      await post(target + "/family", input, 400);
+      await post(target + "/family", { ...input, reconciled: true }, 400);
+      await post(
+        target + "/family",
+        { ...input, reconciled: true, time: "09:00", zone: "America/Toronto" },
+        200,
+      );
+      expect((await get(target)).hearingReview).toContain(
+        "Trial begins June 4",
+      );
+    });
+
     page.setDefaultTimeout(8000);
     await page.goto("/cases/new");
     await button("New client").click();
